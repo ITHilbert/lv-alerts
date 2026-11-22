@@ -1,5 +1,6 @@
 ## In Arbeit
 - [grundgeruest](grundgeruest/plan.md) — Erfassung, Drosselung, Mail + Telegram, Freigabe (2026-10-20)
+- [push-kanaele](push-kanaele/spec.md) — Kanal ntfy (eigener Server), Kanal datenbank als Postfach mit Abholen per HTTP und Port, Push ohne URL und Details (#2036)
 
 ## Geplant
 

@@ -1,6 +1,7 @@
 # Alerts
 
-Basis-Package `ithilbert/alerts` für Störungsmeldungen per Mail und Telegram. Es ist für
+Basis-Package `ithilbert/alerts` für Störungsmeldungen per Mail, Telegram, ntfy (Push über einen
+eigenen Server) oder Postfach in der Datenbank. Es ist für
 **jedes** Laravel-Projekt gedacht und wird dort einmal installiert. Andere Packages
 melden Störungen über den Port `AlertReporter`, ohne die Kanäle zu kennen.
 
@@ -53,7 +54,7 @@ gesetzte Variable.
 | Variable | Standard | Bedeutung |
 |---|---|---|
 | `ALERTS_ENABLED` | `true` | `false`, `0`, `off` oder `no` schaltet Erfassung und Versand komplett ab (`true`, `1`, `on`, `yes` oder nicht gesetzt = aktiv; Wertung wie `filter_var` mit `FILTER_VALIDATE_BOOL`, gilt für alle Bool-Schalter). Sinnvoll für lokale Entwicklung und Tests. |
-| `ALERTS_CHANNELS` | `mail,telegram` | Aktive Kanäle, kommagetrennt. Gültig: `mail`, `telegram`. |
+| `ALERTS_CHANNELS` | `mail,telegram` | Aktive Kanäle, kommagetrennt. Gültig: `mail`, `telegram`, `ntfy`, `datenbank` (Postfach). `ntfy` und `datenbank` brauchen Einrichtung, siehe „Push-Kanäle“. |
 | `ALERTS_MAIL_TO` | leer | Empfänger, kommagetrennt. Leer = Mail-Kanal inaktiv. |
 | `ALERTS_MAIL_TO_<QUELLE>` | leer | Empfänger je Quelle (`EXCEPTION`, `LOG`, `MELDUNG`, `404`, `403`), kommagetrennt. Leer = `ALERTS_MAIL_TO`. |
 | `ALERTS_KANAELE_<QUELLE>` | nicht gesetzt | Kanäle je Quelle (`EXCEPTION`, `LOG`, `MELDUNG`, `404`, `403`), kommagetrennt, z.B. `mail`. Nicht gesetzt oder leer = alle aktiven Kanäle. |
@@ -64,6 +65,16 @@ gesetzte Variable.
 | `ALERTS_TELEGRAM_FEHLERTEXT` | `false` | Fehlertext in der Telegram-Nachricht. Standard aus Datenschutzgründen aus, siehe unten. |
 | `ALERTS_TELEGRAM_TIMEOUT` | `5` | Gesamt-Timeout des Telegram-Aufrufs in Sekunden. |
 | `ALERTS_TELEGRAM_CONNECT_TIMEOUT` | `3` | Verbindungs-Timeout in Sekunden. |
+| `ALERTS_NTFY_URL` | leer | Basis-URL des eigenen ntfy-Servers, z.B. `https://ntfy.example.org`. Leer (oder ohne Topic) = ntfy-Kanal inaktiv. Ein abschließender `/` wird ignoriert. |
+| `ALERTS_NTFY_TOPIC` | leer | Topic, an das gesendet wird (`<url>/<topic>`). Leer = ntfy-Kanal inaktiv. |
+| `ALERTS_NTFY_TOKEN` | leer | Access-Token des ntfy-Servers (Bearer). Leer = kein `Authorization`-Header (offener Server). |
+| `ALERTS_NTFY_PRIORITAET` | `default` | ntfy-Priorität: `min`, `low`, `default`, `high` oder `urgent`. |
+| `ALERTS_NTFY_TAGS` | `warning` | ntfy-Tags, kommagetrennt (ntfy-Emoji-Kürzel, z.B. `warning,rotating_light`). |
+| `ALERTS_NTFY_FEHLERTEXT` | `false` | Fehlertext im Push-Text. Standard aus, siehe „Fehlertext je Kanal“. |
+| `ALERTS_NTFY_TIMEOUT` | `5` | Gesamt-Timeout des ntfy-Aufrufs in Sekunden. |
+| `ALERTS_NTFY_CONNECT_TIMEOUT` | `3` | Verbindungs-Timeout des ntfy-Aufrufs in Sekunden. |
+| `ALERTS_DATENBANK_FEHLERTEXT` | `false` | Fehlertext im Postfach-Eintrag des Kanals `datenbank`. Standard aus. |
+| `ALERTS_POSTFACH_TOKEN` | leer | Bearer-Token für das Abholen per HTTP (`POST /alerts/postfach/abholen`). Leer = Route aus (404). |
 | `ALERTS_SPERRE_STUNDEN` | `24` | Sperrdauer pro Fingerabdruck in Stunden. Dezimalwerte sind erlaubt. |
 | `ALERTS_CACHE_STORE` | leer | Cache-Store für Sperren. Leer = Standard-Store der App. |
 | `ALERTS_EXCEPTIONS` | `true` | Unbehandelte Exceptions erfassen. |
@@ -123,7 +134,7 @@ return [
 ### Kanäle je Quelle (`alerts.kanaele`)
 
 Schlüssel sind die Quellen `exception`, `log`, `meldung`, `404` und `403`, Werte Listen mit
-`mail` und/oder `telegram`.
+`mail`, `telegram`, `ntfy` und/oder `datenbank`.
 
 - Nicht gesetzt: der Alert geht wie bisher über alle aktiven Kanäle aus `ALERTS_CHANNELS`.
 - Leere Liste: für diese Quelle wird nichts verschickt.
@@ -159,6 +170,89 @@ die Empfänger aus `ALERTS_MAIL_TO`. Leer, nur Leerzeichen oder Kommas = Rückfa
    per Webhook abgeholt wurden. Ist die Antwort leer, eine neue Nachricht schreiben und
    den Aufruf wiederholen.
 4. **Test:** Ein Aufruf über den Port (siehe unten) auslösen und prüfen, ob die Nachricht ankommt.
+
+## Push-Kanäle (ntfy und Postfach)
+
+Zwei weitere Kanäle liefern die Meldung ohne Mail und ohne Telegram:
+
+- **`ntfy`:** Push über einen eigenen ntfy-Server. Gesendet wird per HTTP-POST auf `<url>/<topic>`.
+- **`datenbank`:** Postfach in der Tabelle `alerts_postfach`. Jede Meldung bleibt dort offen, bis
+  ein Empfänger sie abholt. Es gibt keinen Dienst eines Drittanbieters dazwischen.
+
+Beide Kanäle sind nur aktiv, wenn sie in `ALERTS_CHANNELS` stehen. Der Standard bleibt
+`mail,telegram`, ohne Eintrag ändert sich also nichts. Ein Kanal ohne vollständige Einrichtung
+wird still übersprungen (ntfy ohne URL oder Topic). Schlägt ein Kanal im Betrieb fehl (ntfy
+antwortet mit 500 oder ist nicht erreichbar, Postfach-Tabelle fehlt), steht eine Warnung im Log.
+Die anderen Kanäle laufen trotzdem. Die Warnung enthält weder Token noch ntfy-URL samt Topic.
+
+### ntfy einrichten
+
+1. Auf dem eigenen ntfy-Server ein Topic wählen. Ist das Topic per Token geschützt, den
+   Access-Token bereithalten.
+2. In der `.env` eintragen (Beispiel):
+
+   ```
+   ALERTS_CHANNELS=mail,telegram,ntfy
+   ALERTS_NTFY_URL=https://ntfy.example.org
+   ALERTS_NTFY_TOPIC=betrieb-alarm
+   ALERTS_NTFY_TOKEN=<access-token>
+   ALERTS_NTFY_PRIORITAET=high
+   ALERTS_NTFY_TAGS=warning,rotating_light
+   ```
+
+   Der Token gehört nur in die `.env`, nie ins Repository.
+
+Was auf dem Gerät ankommt:
+
+- **Titel:** `[<Projekt>] <Titel>`. Zeilenumbrüche im Titel werden zu Leerzeichen.
+- **Text:** Projekt, Umgebung, Quelle, Fingerabdruck, Zeitpunkt, Ort (Datei:Zeile), Wiederholungen
+  und der Freigabe-Link. Die URL der Anfrage und die Details der Meldung stehen **nicht** darin,
+  sie können IP, Pfad oder Referer enthalten. Der Fehlertext steht nur mit
+  `ALERTS_NTFY_FEHLERTEXT=true`.
+- **Priorität und Tags:** `ALERTS_NTFY_PRIORITAET` (`min`, `low`, `default`, `high`, `urgent`) und
+  `ALERTS_NTFY_TAGS`.
+- **Tipp auf die Nachricht:** öffnet die Freigabe-Seite (Header `Click`).
+
+Timeouts: 5 s gesamt, 3 s für den Verbindungsaufbau (`ALERTS_NTFY_TIMEOUT`,
+`ALERTS_NTFY_CONNECT_TIMEOUT`). Der Versand ist synchron.
+
+### Ohne ntfy: nur das Postfach
+
+Wer keinen ntfy-Server betreibt, kann Meldungen nur im Postfach sammeln und selbst abholen.
+
+1. **Migration:** Das Paket bringt die Tabelle `alerts_postfach` mit. Ausführen mit
+   `php artisan migrate`. Ohne diesen Schritt fehlt die Tabelle, und der Kanal `datenbank`
+   schreibt nur eine Warnung ins Log.
+2. **`.env`:**
+
+   ```
+   ALERTS_CHANNELS=mail,telegram,datenbank
+   ALERTS_POSTFACH_TOKEN=<langes-zufaelliges-token>
+   ```
+
+   `ALERTS_POSTFACH_TOKEN` leer = Abholen per HTTP ist aus, die Route antwortet dann mit 404.
+3. **Abholen per HTTP:**
+
+   ```bash
+   curl -X POST https://<APP_URL>/alerts/postfach/abholen \
+        -H "Authorization: Bearer <token>"
+   ```
+
+   Die Antwort ist `{"nachrichten": [...]}` mit den offenen Meldungen (Felder `id`, `projekt`,
+   `umgebung`, `quelle`, `titel`, `text`, `fingerabdruck`, `erstellt`), älteste zuerst, höchstens
+   50 je Aufruf. Sie gelten danach als zugestellt und kommen bei einem zweiten Aufruf nicht
+   wieder. Fehlt das Token oder ist es falsch, antwortet die Route mit 401 und markiert nichts.
+   Die Route ist auf 30 Aufrufe je Minute und IP gedrosselt. Der Pfad `alerts` entspricht
+   `alerts.freigabe.prefix`.
+4. **Abholen im Code:** Der Port `ITHilbert\Alerts\Contracts\Postfach` liefert dieselben Meldungen
+   als `PostfachNachricht`-Objekte, z.B. für einen eigenen Befehl oder ein MCP-Tool der Host-App:
+
+   ```php
+   $nachrichten = $postfach->abholen(); // höchstens 50, markiert sie als zugestellt
+   ```
+
+Das Paket bereinigt das Postfach nicht. Zugestellte Zeilen bleiben in `alerts_postfach`, bis der
+Betreiber sie entfernt. Der Text im Postfach ist derselbe wie beim ntfy-Push (ohne URL und Details).
 
 ## Was wird erfasst
 
@@ -313,7 +407,7 @@ php artisan alerts:reset --all
 
 ### Freigabe per Link
 
-Jede Mail und jede Telegram-Nachricht enthält einen signierten Link:
+Jede Mail, jede Telegram- und ntfy-Nachricht und jeder Postfach-Eintrag enthält einen signierten Link:
 
 ```
 https://<APP_URL>/alerts/freigabe/<fingerabdruck>?expires=…&signature=…
@@ -344,6 +438,8 @@ Der Fehlertext ist die technische Meldung einer Exception oder der Parameter `fe
 |---|---|---|---|
 | Mail | `ALERTS_MAIL_FEHLERTEXT` | `true` | Die Mail geht nur an die eigenen Adressen. Der Text hilft bei der Fehlersuche. |
 | Telegram | `ALERTS_TELEGRAM_FEHLERTEXT` | `false` | Telegram ist ein Drittanbieter außerhalb der EU. Fehlertexte können personenbezogene Daten enthalten. |
+| ntfy | `ALERTS_NTFY_FEHLERTEXT` | `false` | Privacy by Default wie bei Telegram. Der Push geht an den eigenen ntfy-Server, der Text kann trotzdem personenbezogene Daten enthalten. |
+| Postfach (`datenbank`) | `ALERTS_DATENBANK_FEHLERTEXT` | `false` | Der Eintrag liegt in der eigenen Datenbank und wird nur über den Port oder die Token-Route abgeholt. |
 
 IP und User-Agent in 404-/403-Meldungen hängen nicht an diesem Schalter, sondern an
 `ALERTS_IP_KUERZEN` (siehe „Was wird erfasst“).
@@ -363,7 +459,7 @@ Datenschutz-Hinweise:
 
 ## Vorlagen überschreiben
 
-Die Vorlagen für Mail und Telegram sowie die Freigabe-Seiten lassen sich veröffentlichen:
+Die Vorlagen für Mail, Telegram und Push (ntfy und Postfach, Vorlage `push/alert`) sowie die Freigabe-Seiten lassen sich veröffentlichen:
 
 ```bash
 php artisan vendor:publish --tag=alerts-views
@@ -390,7 +486,7 @@ vendor/bin/phpunit
 
 - **Versand ist synchron.** Mail und Telegram werden direkt im Request oder Befehl verschickt.
   Ein Queue-Worker ist nicht nötig. Der Grund: Fällt der Worker aus, bliebe sonst genau die
-  Meldung aus, die den Ausfall anzeigen soll. Telegram hat einen knappen Timeout (5 s).
+  Meldung aus, die den Ausfall anzeigen soll. Telegram und ntfy haben einen knappen Timeout (5 s).
 - Die Abschaltung über `ALERTS_ENABLED=false` wirkt auf Erfassung und Versand.
 - Eigene Kanäle (z.B. Slack) sind nicht enthalten. Sie lassen sich später als zusätzliche
   Notification-Kanäle ergänzen, ohne den Port zu ändern.
