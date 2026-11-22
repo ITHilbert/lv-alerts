@@ -3,11 +3,17 @@
 Spec: [spec.md](spec.md) · Branch: `feature/push-kanaele` (Paket-Repo)
 
 ## Aufgaben
-- [ ] T1 (AK1–AK8) test-writer: Tests für ntfy, Postfach, Mehrkanal, Kanäle je Quelle, Push-Text — Tests: tests/Feature/NtfyKanalTest.php tests/Feature/PostfachTest.php tests/Feature/PushKanaeleTest.php
-- [ ] T2 (AK1–AK8) [senior] Migration, Modell, `Postfach`-Port und Implementierung, ntfy-Adapter, Notification-Kanäle, Versand, Config, Route, View — Tests: tests/Feature/NtfyKanalTest.php tests/Feature/PostfachTest.php tests/Feature/PushKanaeleTest.php
+- [x] T1 (AK1–AK8) test-writer: Tests für ntfy, Postfach, Mehrkanal, Kanäle je Quelle, Push-Text — Tests: tests/Feature/NtfyKanalTest.php tests/Feature/PostfachTest.php tests/Feature/PushKanaeleTest.php
+- [x] T2 (AK1–AK8) [senior] Migration, Modell, `Postfach`-Port und Implementierung, ntfy-Adapter, Notification-Kanäle, Versand, Config, Route, View — Tests: tests/Feature/NtfyKanalTest.php tests/Feature/PostfachTest.php tests/Feature/PushKanaeleTest.php
 - [ ] T3 (AK9) [junior] README, CHANGELOG, Feature-Index
 
 Bestehende Tests: tests/Feature/KanaeleJeQuelleTest.php tests/Feature/VersandTest.php tests/Feature/KonfigurationTest.php tests/Feature/ProjektConfigTest.php tests/Feature/EmpfaengerJeQuelleTest.php
 
 ## Stand
-Spec geschrieben, selbst freigegeben.
+T1 Tests e5f24f4 (34 neue, rot vor dem Code, grünbar 34/34). T2 [senior]: GATE grün, Paket-Suite 531 grün, Pint ok.
+Offener Punkt a7aa1d5eca18ee0f2: AK-fremd (Annahmen Drosselung 30/min, Query-Builder statt Modell, Spaltenlängen, Kopfzeilen-Kodierung — keine AK-Aussage berührt; Punkt 6/7 sind Nicht-Ziel bzw. bestehendes 404-Verhalten)
+Abweichung a7aa1d5eca18ee0f2: Fehlalarm: Coder meldet keine Abweichung, die Gate-Zeile ist nur der Platzhalter vor der Abgabe
+Echtlauf: entfällt (Paket ohne UI; Route und Kanäle über Feature-Tests mit echtem Routing und Http-Fake belegt)
+Layout: entfällt (keine Oberfläche)
+Annahme im Code: keine
+Review: Pflicht (Risiko kritisch: Migration, neue Route, Token) — am Ende des Stapels.

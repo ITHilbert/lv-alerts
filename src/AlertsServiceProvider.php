@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace ITHilbert\Alerts;
 
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Http\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Routing\Events\Routing;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use ITHilbert\Alerts\Application\AktuelleAnfrage;
@@ -19,17 +22,22 @@ use ITHilbert\Alerts\Application\MeldeAlert;
 use ITHilbert\Alerts\Application\StandardAlertReporter;
 use ITHilbert\Alerts\Console\ResetCommand;
 use ITHilbert\Alerts\Contracts\AlertReporter;
+use ITHilbert\Alerts\Contracts\Postfach;
 use ITHilbert\Alerts\Erfassung\ExceptionErfasser;
 use ITHilbert\Alerts\Erfassung\LogErfasser;
 use ITHilbert\Alerts\Erfassung\StatusErfasser;
 use ITHilbert\Alerts\Infrastructure\AnfrageHalter;
 use ITHilbert\Alerts\Infrastructure\CacheDrosselung;
+use ITHilbert\Alerts\Infrastructure\Datenbank\DatenbankPostfach;
 use ITHilbert\Alerts\Infrastructure\LaravelAktuelleAnfrage;
 use ITHilbert\Alerts\Infrastructure\NotificationVersand;
 use ITHilbert\Alerts\Infrastructure\SignierteFreigabeLinks;
 
 final class AlertsServiceProvider extends ServiceProvider
 {
+    /** Abrufe des Postfachs je Minute und IP. */
+    private const POSTFACH_PRO_MINUTE = 30;
+
     public function register(): void
     {
         $this->fuehreConfigZusammen();
@@ -41,6 +49,8 @@ final class AlertsServiceProvider extends ServiceProvider
         $this->app->singleton(AktuelleAnfrage::class, LaravelAktuelleAnfrage::class);
         $this->app->singleton(MeldeAlert::class);
         $this->app->singleton(AlertReporter::class, StandardAlertReporter::class);
+        $this->app->singleton(DatenbankPostfach::class);
+        $this->app->singleton(Postfach::class, DatenbankPostfach::class);
     }
 
     /**
@@ -94,6 +104,12 @@ final class AlertsServiceProvider extends ServiceProvider
             __DIR__.'/Resources/views' => resource_path('views/vendor/alerts'),
         ], 'alerts-views');
 
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+
+        $this->publishesMigrations([
+            __DIR__.'/../database/migrations' => database_path('migrations'),
+        ], 'alerts-migrations');
+
         if ($this->app->runningInConsole()) {
             $this->commands([ResetCommand::class]);
         }
@@ -104,6 +120,10 @@ final class AlertsServiceProvider extends ServiceProvider
 
     private function registriereRouten(): void
     {
+        // Der Limiter gilt auch bei gecachten Routen, deshalb vor der Prüfung.
+        RateLimiter::for('alerts-postfach', static fn (Request $request): Limit => Limit::perMinute(self::POSTFACH_PRO_MINUTE)
+            ->by('alerts-postfach|'.$request->ip()));
+
         if ($this->app->routesAreCached()) {
             return;
         }
@@ -113,6 +133,10 @@ final class AlertsServiceProvider extends ServiceProvider
         Route::middleware([...$middleware, 'signed'])
             ->prefix((string) config('alerts.freigabe.prefix', 'alerts'))
             ->group(__DIR__.'/Routes/freigabe.php');
+
+        Route::middleware(['throttle:alerts-postfach'])
+            ->prefix((string) config('alerts.freigabe.prefix', 'alerts'))
+            ->group(__DIR__.'/Routes/postfach.php');
     }
 
     private function registriereEingaenge(): void

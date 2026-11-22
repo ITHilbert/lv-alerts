@@ -16,21 +16,54 @@ final class AlertNotification extends Notification
 
     public const KANAL_TELEGRAM = 'telegram';
 
+    public const KANAL_NTFY = 'ntfy';
+
+    public const KANAL_DATENBANK = 'datenbank';
+
+    /** Kanalname → Notification-Kanal von Laravel. */
+    private const KANAELE = [
+        self::KANAL_MAIL => 'mail',
+        self::KANAL_TELEGRAM => TelegramChannel::class,
+        self::KANAL_NTFY => NtfyChannel::class,
+        self::KANAL_DATENBANK => DatenbankChannel::class,
+    ];
+
     public function __construct(
         private readonly Alert $alert,
         private readonly string $kanal,
     ) {}
 
     /** @return list<string> */
+    public static function bekannteKanaele(): array
+    {
+        return array_keys(self::KANAELE);
+    }
+
+    /** @return list<string> */
     public function via(object $notifiable): array
     {
-        return [$this->kanal === self::KANAL_MAIL ? 'mail' : TelegramChannel::class];
+        return [self::KANAELE[$this->kanal] ?? TelegramChannel::class];
+    }
+
+    public function alert(): Alert
+    {
+        return $this->alert;
+    }
+
+    public function betreff(): string
+    {
+        return '['.$this->alert->projekt.'] '.$this->alert->vorfall->titel;
+    }
+
+    public function freigabeLink(): string
+    {
+        return $this->alert->freigabeLink;
     }
 
     public function toMail(object $notifiable): MailMessage
     {
         $nachricht = (new MailMessage)
-            ->subject('['.$this->alert->projekt.'] '.$this->alert->vorfall->titel)
+            ->subject($this->betreff())
             ->view('alerts::mail.alert', $this->daten());
 
         $mailer = config('alerts.mail.mailer');
@@ -41,6 +74,12 @@ final class AlertNotification extends Notification
     public function telegramText(): string
     {
         return trim(view('alerts::telegram.alert', $this->daten())->render());
+    }
+
+    /** Text für ntfy und Postfach: ohne URL der Anfrage und ohne Details (Personenbezug). */
+    public function pushText(): string
+    {
+        return trim(view('alerts::push.alert', $this->daten())->render());
     }
 
     /** @return array{alert: Alert, mitFehlertext: bool} */
