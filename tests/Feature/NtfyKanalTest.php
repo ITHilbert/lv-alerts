@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace ITHilbert\Alerts\Tests\Feature;
 
+use Illuminate\Contracts\Config\Repository;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use ITHilbert\Alerts\Contracts\AlertReporter;
 use ITHilbert\Alerts\Domain\Meldung;
+use ITHilbert\Alerts\Infrastructure\Ntfy\NtfyKanal;
 use ITHilbert\Alerts\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -54,6 +59,53 @@ final class NtfyKanalTest extends TestCase
         $this->assertCount(1, $this->ntfyAnfragen());
         $this->assertSame(['urgent'], $this->ntfyAnfragen()[0]->header('Priority'));
         $this->assertSame(['rotating_light,skull'], $this->ntfyAnfragen()[0]->header('Tags'));
+    }
+
+    /**
+     * Guzzle-Optionen des ntfy-Aufrufs. Der Fake der TestCase sieht nur den Request; deshalb läuft der Adapter
+     * gegen eine eigene Factory, deren Stub-Callback als zweiten Parameter die Optionen erhält.
+     *
+     * @return array<string, mixed>
+     */
+    private function ntfyOptionen(): array
+    {
+        $optionen = null;
+        $http = new Factory;
+        $http->fake(static function (Request $r, array $o) use (&$optionen) {
+            $optionen = $o;
+
+            return Http::response('', 200);
+        });
+
+        (new NtfyKanal($http, $this->app->make(Repository::class)))->sende('Titel', 'Text', 'https://example.org/x');
+
+        $this->assertIsArray($optionen, 'Der ntfy-Aufruf ging nicht raus.');
+
+        return $optionen;
+    }
+
+    // Randfall 2: die Timeouts kommen aus der Konfiguration und erreichen den HTTP-Client
+    public function test_timeouts_aus_der_konfiguration_erreichen_den_ntfy_aufruf(): void
+    {
+        $this->ntfyEinrichten();
+        config(['alerts.ntfy.timeout' => 7, 'alerts.ntfy.connect_timeout' => 2]);
+
+        $optionen = $this->ntfyOptionen();
+
+        $this->assertEquals(7, $optionen['timeout'] ?? null);
+        $this->assertEquals(2, $optionen['connect_timeout'] ?? null);
+    }
+
+    // Randfall 2: Gegenprobe, andere Werte ergeben andere Optionen
+    public function test_andere_timeouts_ergeben_andere_optionen(): void
+    {
+        $this->ntfyEinrichten();
+        config(['alerts.ntfy.timeout' => 11, 'alerts.ntfy.connect_timeout' => 4]);
+
+        $optionen = $this->ntfyOptionen();
+
+        $this->assertEquals(11, $optionen['timeout'] ?? null);
+        $this->assertEquals(4, $optionen['connect_timeout'] ?? null);
     }
 
     /** @return array<string, array{string|null}> */
