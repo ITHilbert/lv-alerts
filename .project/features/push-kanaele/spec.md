@@ -1,6 +1,8 @@
 # Spec: push-kanaele
 
-Task #2036 (Auftrag Joerg, Telegram 2026-11-22). Risiko: kritisch (neue Migration, neue Route, Token). Selbst freigegeben (automode 2026-11-22-1023). Art: Feature.
+Task #2036 (Auftrag Joerg, Telegram 2026-11-22). Selbst freigegeben (automode 2026-11-22-1023). Art: Feature.
+
+Risiko: kritisch (neue Migration, neue Route, Token)
 
 ## Ausgangslage
 - Kanäle heute: `mail`, `telegram` (`alerts.channels`, `alerts.kanaele.<quelle>`, `NotificationVersand`).
@@ -37,3 +39,4 @@ Task #2036 (Auftrag Joerg, Telegram 2026-11-22). Risiko: kritisch (neue Migratio
 - **Abholen per HTTP statt MCP im Paket (Annahme):** Das Paket hat keinen MCP-Server. Es liefert den Anwendungsfall `Postfach` und eine Token-geschützte Route; ein MCP-Tool der Host-Anwendung kann `Postfach` direkt nutzen.
 - **Kein URL/Details im Push (Annahme):** siehe AK8; Mail und Telegram bleiben unverändert.
 - Standard `channels` bleibt `mail,telegram`.
+- **Fingerabdruck im Push (Annahme):** Der Fingerabdruck einer 404/403 enthält den URL-Pfad (gehasht angehängt) und steht im Push-Text; er gilt als Kennung, nicht als „URL der Anfrage“ (AK8). Pfade ohne Query-String enthalten selten Personenbezug. Umkehrbar: Fingerabdruck der 404 hashen (Folge-Task bei Bedarf).
