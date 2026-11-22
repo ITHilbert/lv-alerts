@@ -48,4 +48,18 @@ final class KonfigurationTest extends TestCase
             $this->assertTrue(view()->exists($view), "View {$view} fehlt.");
         }
     }
+
+    // Randfall 6: Migration ist als alerts-migrations publishbar (Gegenprobe: nicht in alerts-config)
+    public function test_migrationen_sind_als_alerts_migrations_publishbar(): void
+    {
+        $migrationen = realpath(__DIR__.'/../../database/migrations');
+        $this->assertNotFalse($migrationen);
+
+        $quellen = array_map('realpath', array_keys(ServiceProvider::pathsToPublish(AlertsServiceProvider::class, 'alerts-migrations')));
+        $this->assertContains($migrationen, $quellen);
+
+        $configQuellen = array_map('realpath', array_keys(ServiceProvider::pathsToPublish(AlertsServiceProvider::class, 'alerts-config')));
+        $this->assertNotEmpty($configQuellen, 'Gegenprobe: Tag alerts-config existiert.');
+        $this->assertNotContains($migrationen, $configQuellen);
+    }
 }
