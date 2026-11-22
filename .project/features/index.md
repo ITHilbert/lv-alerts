@@ -4,6 +4,7 @@
 ## Geplant
 
 ## Fertig
+- [push-kanaele](push-kanaele/spec.md) — Kanal ntfy (eigener Server), Kanal datenbank als Postfach mit Abholen per HTTP und Port, Push ohne URL und Details (#2036) — gemergt 2026-11-22, 1.3.0
 - [empfaenger-je-quelle](empfaenger-je-quelle/spec.md) — Mail-Empfänger und Kanäle je Quelle per .env, Sammel-Standard 1/600 s (#1295, 1.2.0)
 - [projekt-config](projekt-config/plan.md) — Projekt-Config nur mit abweichenden Schlüsseln (rekursiv, Listen ersetzen), Kanäle je Quelle (2026-10-26)
 - [404-rauschen](404-rauschen/plan.md) — keine 404-Meldung bei Referer = angefragte URL und für konfigurierte Pfade (2026-10-26)

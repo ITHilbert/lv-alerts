@@ -10,7 +10,10 @@ use Illuminate\Notifications\AnonymousNotifiable;
 use ITHilbert\Alerts\Application\AlertVersand;
 use ITHilbert\Alerts\Domain\Alert;
 use ITHilbert\Alerts\Infrastructure\Notification\AlertNotification;
+use ITHilbert\Alerts\Infrastructure\Notification\DatenbankChannel;
+use ITHilbert\Alerts\Infrastructure\Notification\NtfyChannel;
 use ITHilbert\Alerts\Infrastructure\Notification\TelegramChannel;
+use ITHilbert\Alerts\Infrastructure\Ntfy\NtfyKanal;
 use Psr\Log\LoggerInterface;
 
 final class NotificationVersand implements AlertVersand
@@ -19,6 +22,7 @@ final class NotificationVersand implements AlertVersand
         private readonly Dispatcher $dispatcher,
         private readonly Repository $config,
         private readonly LoggerInterface $logger,
+        private readonly NtfyKanal $ntfy,
     ) {}
 
     public function sende(Alert $alert): void
@@ -29,7 +33,7 @@ final class NotificationVersand implements AlertVersand
             } catch (\Throwable $e) {
                 $this->logger->warning(
                     'Alerts: Versand über Kanal "'.$kanal.'" fehlgeschlagen: '
-                    .SichereFehlerbeschreibung::von($e, (string) $this->config->get('alerts.telegram.bot_token')),
+                    .SichereFehlerbeschreibung::von($e, ...$this->geheimnisse()),
                 );
             }
         }
@@ -66,7 +70,33 @@ final class NotificationVersand implements AlertVersand
             $ergebnis[AlertNotification::KANAL_TELEGRAM] = (new AnonymousNotifiable)->route(TelegramChannel::class, $chatId);
         }
 
+        if (in_array(AlertNotification::KANAL_NTFY, $kanaele, true) && $this->ntfy->eingerichtet()) {
+            $ergebnis[AlertNotification::KANAL_NTFY] = (new AnonymousNotifiable)->route(NtfyChannel::class, true);
+        }
+
+        if (in_array(AlertNotification::KANAL_DATENBANK, $kanaele, true)) {
+            $ergebnis[AlertNotification::KANAL_DATENBANK] = (new AnonymousNotifiable)->route(DatenbankChannel::class, true);
+        }
+
         return $ergebnis;
+    }
+
+    /**
+     * Werte, die nie ins Log dürfen: Bot-Token, ntfy-Token und ntfy-URL (samt Topic).
+     *
+     * @return list<string>
+     */
+    private function geheimnisse(): array
+    {
+        $ntfyUrl = rtrim(trim((string) $this->config->get('alerts.ntfy.url')), '/');
+        $topic = trim((string) $this->config->get('alerts.ntfy.topic'));
+
+        return array_values(array_filter([
+            trim((string) $this->config->get('alerts.telegram.bot_token')),
+            trim((string) $this->config->get('alerts.ntfy.token')),
+            $ntfyUrl !== '' && $topic !== '' ? $ntfyUrl.'/'.$topic : '',
+            $ntfyUrl,
+        ], static fn (string $wert): bool => $wert !== ''));
     }
 
     private function mailEmpfaengerDerQuelle(Alert $alert): mixed
@@ -99,7 +129,7 @@ final class NotificationVersand implements AlertVersand
         }
 
         $liste = $alle[$quelle];
-        $bekannt = [AlertNotification::KANAL_MAIL, AlertNotification::KANAL_TELEGRAM];
+        $bekannt = AlertNotification::bekannteKanaele();
         $ergebnis = [];
 
         foreach ($liste as $name) {

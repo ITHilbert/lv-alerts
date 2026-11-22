@@ -6,6 +6,19 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## Unveröffentlicht
 
+## 1.3.0 – 2026-11-22
+
+### Hinzugefügt
+
+- Kanal `ntfy`: Push über einen eigenen ntfy-Server per HTTP-POST auf `<url>/<topic>`. Einrichtung über `ALERTS_NTFY_URL`, `ALERTS_NTFY_TOPIC`, `ALERTS_NTFY_TOKEN` (Bearer, leer = offener Server), `ALERTS_NTFY_PRIORITAET` (Standard `default`) und `ALERTS_NTFY_TAGS` (Standard `warning`). Ohne URL oder Topic wird der Kanal still übersprungen.
+- Kanal `datenbank`: Postfach in der Tabelle `alerts_postfach`. Die Migration liegt im Paket (`php artisan migrate`) und ist als Tag `alerts-migrations` publizierbar.
+- Port `ITHilbert\Alerts\Contracts\Postfach` mit `abholen(int $limit = 50)`: liefert offene Meldungen, älteste zuerst, und markiert sie als zugestellt.
+- Abholen per HTTP: `POST /<alerts.freigabe.prefix>/postfach/abholen` mit `Authorization: Bearer <token>` (Env `ALERTS_POSTFACH_TOKEN`). Ohne Token ist die Route aus (404), falsches Token ergibt 401. Gedrosselt auf 30 Aufrufe je Minute und IP.
+- Push-Text für ntfy und Postfach ohne URL der Anfrage und ohne Details. Der Fehlertext ist standardmäßig aus (`ALERTS_NTFY_FEHLERTEXT`, `ALERTS_DATENBANK_FEHLERTEXT`).
+- Die Kanäle `ntfy` und `datenbank` sind gültige Namen in `alerts.channels` und in `alerts.kanaele.<quelle>` (Env `ALERTS_KANAELE_<QUELLE>`).
+- Ausfall eines Kanals (z.B. ntfy nicht erreichbar, Tabelle `alerts_postfach` fehlt) stoppt die anderen Kanäle nicht; die Warnung im Log enthält weder Token noch ntfy-URL.
+- Der Standard von `alerts.channels` bleibt `mail,telegram`. Ohne Umstellung ändert sich nichts.
+
 ## 1.2.0 – 2026-11-16
 
 ### Hinzugefügt

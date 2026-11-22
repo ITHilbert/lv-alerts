@@ -197,6 +197,66 @@ abstract class TestCase extends Testbench
         };
     }
 
+    // ── ntfy ─────────────────────────────────────────────────────────────────
+
+    protected const NTFY_HOST = 'ntfy.example.org';
+
+    protected const NTFY_URL = 'https://ntfy.example.org';
+
+    protected const NTFY_TOPIC = 'alarm-geheim-topic';
+
+    protected const NTFY_TOKEN = 'tk_GEHEIMER-NTFY-TOKEN';
+
+    /** Richtet ntfy als Kanal ein (nur ntfy aktiv, sofern `$kanaele` nichts anderes sagt). */
+    protected function ntfyEinrichten(string $kanaele = 'ntfy'): void
+    {
+        config([
+            'alerts.channels' => $kanaele,
+            'alerts.ntfy.url' => self::NTFY_URL,
+            'alerts.ntfy.topic' => self::NTFY_TOPIC,
+            'alerts.ntfy.token' => self::NTFY_TOKEN,
+        ]);
+    }
+
+    /** @return list<Request> */
+    protected function ntfyAnfragen(): array
+    {
+        return array_values(array_map(
+            static fn (array $paar): Request => $paar[0],
+            Http::recorded(static fn (Request $r): bool => str_contains($r->url(), self::NTFY_HOST))->all(),
+        ));
+    }
+
+    protected function ntfyBody(int $index = 0): string
+    {
+        $anfrage = $this->ntfyAnfragen()[$index] ?? null;
+        $this->assertNotNull($anfrage, "ntfy-Nachricht #{$index} fehlt.");
+
+        return $anfrage->body();
+    }
+
+    /** Ersetzt nur die Antwort auf ntfy-URLs; Telegram bleibt wie eingestellt. */
+    protected function ntfyVerhalten(Closure $verhalten): void
+    {
+        $telegram = $this->telegram;
+        $this->telegram = static fn (Request $r): mixed => str_contains($r->url(), self::NTFY_HOST) ? $verhalten($r) : $telegram($r);
+    }
+
+    protected function ntfyStoert(int $status = 500): void
+    {
+        $this->ntfyVerhalten(static fn (): mixed => Http::response('Serverfehler bei '.self::NTFY_URL.'/'.self::NTFY_TOPIC.' mit '.self::NTFY_TOKEN, $status));
+    }
+
+    protected function ntfyNichtErreichbar(): void
+    {
+        $this->ntfyVerhalten(static function (Request $request): never {
+            throw new ConnectException(
+                'cURL error 28: Operation timed out for '.$request->url(),
+                new PsrRequest('POST', $request->url()),
+            );
+        });
+    }
+
     // ── Mail ─────────────────────────────────────────────────────────────────
 
     /** @return list<SentMessage> */

@@ -18,6 +18,8 @@ return [
     | Aktive Kanäle
     |---------------------------------------------------------------------------
     | Kommagetrennt, z.B. 'mail,telegram'. Der String wird im Code geparst.
+    | Kanäle: mail, telegram, ntfy (eigener ntfy-Server), datenbank (Postfach
+    | in der Tabelle `alerts_postfach`, Migration nötig).
     | Ein Kanal ohne vollständige Konfiguration wird still übersprungen, damit
     | ein fehlender Schlüssel nicht zu einem Abbruch der Meldung führt.
     */
@@ -28,7 +30,7 @@ return [
     | Kanäle je Quelle
     |---------------------------------------------------------------------------
     | Schlüssel: exception, log, meldung, 404, 403. Wert: Liste von Kanälen
-    | ('mail', 'telegram'), z.B. '404' => ['mail'].
+    | ('mail', 'telegram', 'ntfy', 'datenbank'), z.B. '404' => ['mail'].
     | Nicht gesetzt = alle aktiven Kanäle aus `channels`. Leere Liste = für diese
     | Quelle kein Versand. Ein Kanal der Liste wird nur genutzt, wenn er in
     | `channels` aktiv und eingerichtet ist. Unbekannte Namen werden ignoriert
@@ -94,6 +96,56 @@ return [
         'api_url' => 'https://api.telegram.org',
         'timeout' => env('ALERTS_TELEGRAM_TIMEOUT', 5),
         'connect_timeout' => env('ALERTS_TELEGRAM_CONNECT_TIMEOUT', 3),
+    ],
+
+    /*
+    |---------------------------------------------------------------------------
+    | ntfy (Push über einen eigenen ntfy-Server)
+    |---------------------------------------------------------------------------
+    | url: Basis-URL des Servers, z.B. 'https://ntfy.example.org'. Gesendet wird
+    | per POST an <url>/<topic>. Fehlen url oder topic, wird der Kanal still
+    | übersprungen. token: Access-Token (Bearer); leer = offener Server.
+    | prioritaet: min, low, default, high, urgent. tags: kommagetrennt (Emoji-
+    | Kürzel von ntfy, z.B. 'warning,rotating_light').
+    | Der Push-Text enthält nie die URL der Anfrage und nie die Details der
+    | Meldung. fehlertext: Standard aus (Privacy by Default), wie bei Telegram.
+    | timeout: Der Versand ist synchron, deshalb knapp bemessen.
+    */
+    'ntfy' => [
+        'url' => env('ALERTS_NTFY_URL'),
+        'topic' => env('ALERTS_NTFY_TOPIC'),
+        'token' => env('ALERTS_NTFY_TOKEN'),
+        'prioritaet' => env('ALERTS_NTFY_PRIORITAET', 'default'),
+        'tags' => env('ALERTS_NTFY_TAGS', 'warning'),
+        'fehlertext' => filter_var(env('ALERTS_NTFY_FEHLERTEXT', false), FILTER_VALIDATE_BOOL),
+        'timeout' => env('ALERTS_NTFY_TIMEOUT', 5),
+        'connect_timeout' => env('ALERTS_NTFY_CONNECT_TIMEOUT', 3),
+    ],
+
+    /*
+    |---------------------------------------------------------------------------
+    | Datenbank (Postfach)
+    |---------------------------------------------------------------------------
+    | Der Kanal `datenbank` legt jede Meldung als offene Zeile in der Tabelle
+    | `alerts_postfach` ab (Migration im Paket: `php artisan migrate`). Abgeholt
+    | wird über den Port ITHilbert\Alerts\Contracts\Postfach oder per HTTP.
+    | Der Text ist derselbe wie bei ntfy (ohne URL und Details).
+    | fehlertext: Standard aus.
+    */
+    'datenbank' => [
+        'fehlertext' => filter_var(env('ALERTS_DATENBANK_FEHLERTEXT', false), FILTER_VALIDATE_BOOL),
+    ],
+
+    /*
+    |---------------------------------------------------------------------------
+    | Postfach abholen per HTTP
+    |---------------------------------------------------------------------------
+    | POST /<freigabe.prefix>/postfach/abholen mit `Authorization: Bearer <token>`
+    | liefert die offenen Meldungen als JSON und markiert sie als zugestellt.
+    | token leer = Route aus (404). Gedrosselt auf 30 Aufrufe je Minute und IP.
+    */
+    'postfach' => [
+        'token' => env('ALERTS_POSTFACH_TOKEN'),
     ],
 
     /*
