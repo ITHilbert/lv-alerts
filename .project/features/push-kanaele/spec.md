@@ -4,6 +4,8 @@ Task #2036 (Auftrag Joerg, Telegram 2026-11-22). Selbst freigegeben (automode 20
 
 Risiko: kritisch (neue Migration, neue Route, Token)
 
+Rechtegrenze: Bearer-Token `alerts.postfach.token` (Route `postfach/abholen`); ohne Token 404, falsches Token 401
+
 ## Ausgangslage
 - Kanäle heute: `mail`, `telegram` (`alerts.channels`, `alerts.kanaele.<quelle>`, `NotificationVersand`).
 - Gewünscht: Push über einen selbst betriebenen ntfy-Server und ein Postfach in der Datenbank (ohne Dienst), mehrere Kanäle parallel, ohne Personenbezug (Regel #1633).

@@ -19,3 +19,5 @@ Annahme im Code: keine
 Review: Pflicht (Risiko kritisch: Migration, neue Route, Token) — am Ende des Stapels.
 Offener Punkt a59665a21740b31ec: AK-fremd (Hinweis zum Tag `alerts-migrations` nur im CHANGELOG, README bewusst ohne; Doku-Entscheidung, keine AK-Aussage berührt)
 Abweichung a59665a21740b31ec: Fehlalarm: Coder meldet keine Abweichung
+Echtlauf: entfällt (kein ntfy-Server im Automode erreichbar; Umlaut-Header von Hand prüfen, siehe pruefung.md)
+Review 0/2: 2 muss, 2 sollte, 3 kann — muss 1 behoben, muss 2 als „Für Joerg“ entschieden (pruefung.md). Review: freigegeben nach Korrektur.

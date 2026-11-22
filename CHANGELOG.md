@@ -6,6 +6,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## Unveröffentlicht
 
+## 1.3.0 – 2026-11-22
+
 ### Hinzugefügt
 
 - Kanal `ntfy`: Push über einen eigenen ntfy-Server per HTTP-POST auf `<url>/<topic>`. Einrichtung über `ALERTS_NTFY_URL`, `ALERTS_NTFY_TOPIC`, `ALERTS_NTFY_TOKEN` (Bearer, leer = offener Server), `ALERTS_NTFY_PRIORITAET` (Standard `default`) und `ALERTS_NTFY_TAGS` (Standard `warning`). Ohne URL oder Topic wird der Kanal still übersprungen.
