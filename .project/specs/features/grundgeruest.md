@@ -1,9 +1,20 @@
-# Spec: Grundgerüst Alert-Package
+<!-- spec-status: ungeprueft -->
+# Störungen erfassen und melden (Grundgerüst)
 
 Diskussion: [alerts.md](../../notizen/diskussionen/alerts.md)
 
-## Ziel
-Ein Basis-Package `ithilbert/alerts` (Namespace `ITHilbert\Alerts`), das in jedem Projekt Störungen erfasst und per Mail und Telegram meldet. Wiederholungen werden gedrosselt; nach der Behebung gibt der Entwickler die Meldung per Befehl oder signiertem Link wieder frei.
+## Zweck
+Das Paket `ithilbert/alerts` (Namespace `ITHilbert\Alerts`) erfasst in jedem Projekt Störungen und meldet sie per Mail und Telegram (weitere Kanäle: [push-kanaele](push-kanaele.md)). Wiederholungen werden gedrosselt; nach der Behebung gibt der Entwickler die Meldung per Befehl oder signiertem Link wieder frei.
+
+Ergänzt durch [404-rauschen](404-rauschen.md) (AK5), [mail-links](mail-links.md) (AK14), [projekt-config](projekt-config.md), [empfaenger-je-quelle](empfaenger-je-quelle.md), [push-kanaele](push-kanaele.md) (AK13), [drossel-ersatz](drossel-ersatz.md) (AK8, AK9).
+
+## Regeln
+- Cache nicht erreichbar → Meldung wird ohne Sperre verschickt, Fehler auf `warning` geloggt.
+- Datenbank ausgefallen → kein Einfluss, da nur Cache genutzt wird.
+- `abort(500)` ohne Exception ist eine `HttpException` und wird nach AK3 nicht gemeldet.
+- Parallele Anfragen mit demselben Fehler → Cache-Lock sorgt für genau eine Meldung.
+- Exception wird zusätzlich auf `critical` geloggt → nur eine Meldung (gleicher Request, gleicher Fingerabdruck).
+- Kein Dashboard bzw. keine Liste aktiver Sperren, keine tägliche Zusammenfassung für 404.
 
 ## Akzeptanzkriterien
 
@@ -32,15 +43,7 @@ Ein Basis-Package `ithilbert/alerts` (Namespace `ITHilbert\Alerts`), das in jede
 - **AK18 — Abschaltbar:** `ALERTS_ENABLED=false` → keine Erfassung, kein Versand. Ebenso bei `0`, `off`, `no` (Wertung wie `filter_var(…, FILTER_VALIDATE_BOOL)`), für Erfassung und Versand gleich; `true`, `1`, `on`, `yes` oder nicht gesetzt → aktiv. Dieselbe Wertung gilt für alle Bool-Schalter der Config (`ALERTS_EXCEPTIONS`, `ALERTS_LOG`, `ALERTS_HTTP_404`, `ALERTS_HTTP_403`, `ALERTS_MAIL_FEHLERTEXT`, `ALERTS_TELEGRAM_FEHLERTEXT`). *Ergänzt 2026-10-31 (Dashboard #91).*
 - **AK19 — Vorlagen:** Mail- und Telegram-Vorlage per `vendor:publish --tag=alerts-views` überschreibbar. Bestätigungsseite ohne externe Assets (DSGVO).
 
-## Randfälle
-- Cache nicht erreichbar → Meldung wird ohne Sperre verschickt, Fehler auf `warning` geloggt.
-- Datenbank ausgefallen → kein Einfluss, da nur Cache genutzt wird.
-- `abort(500)` ohne Exception ist eine `HttpException` und wird nach AK3 nicht gemeldet.
-- Parallele Anfragen mit demselben Fehler → Cache-Lock sorgt für genau eine Meldung.
-- Exception wird zusätzlich auf `critical` geloggt → nur eine Meldung (gleicher Request, gleicher Fingerabdruck).
-
-## Nicht-Ziele
-- Weitere Kanäle (Slack, Teams) — durch Notifications später ohne Umbau ergänzbar.
-- Dashboard / Liste aktiver Sperren.
-- Tägliche Zusammenfassung für 404.
-- Rückbau consentlaw-client (eigenes Feature dort, siehe Plan T7).
+## Offene Punkte
+- Regel „Cache nicht erreichbar → Meldung wird ohne Sperre verschickt“ ist durch [drossel-ersatz](drossel-ersatz.md) überholt: Heute greift dann die Ersatz-Sperre im Dateisystem, ohne Sperre erst, wenn auch diese scheitert (AK6 dort).
+- Regel „Datenbank ausgefallen → kein Einfluss, da nur Cache genutzt wird“ stimmt nicht mehr: Der Cache-Store kann `database` sein (Anlass von #3342), und der Kanal `datenbank` ([push-kanaele](push-kanaele.md)) schreibt in `alerts_postfach`.
+- AK13 nennt nur `mail` und `telegram`; die Config erlaubt heute auch `ntfy` und `datenbank` ([push-kanaele](push-kanaele.md) AK7). Kein Widerspruch im Verhalten, nur unvollständige Aufzählung.
