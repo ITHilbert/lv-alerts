@@ -160,11 +160,15 @@ return [
     | funktionieren, wenn genau die Datenbank ausgefallen ist. null = Standard-Store.
     | prefix: Präfix für Cache-Schlüssel, um Kollisionen mit anderen Packages
     | im selben Store zu vermeiden.
+    | ersatz_pfad: Verzeichnis für die Ersatz-Sperre im Dateisystem. Fällt der
+    | Store aus (z.B. database-Store ohne Datenbank), sperrt und zählt die
+    | Drosselung dort weiter, damit keine Meldungsflut entsteht.
     */
     'drosselung' => [
         'sperre_stunden' => env('ALERTS_SPERRE_STUNDEN', 24),
         'store' => env('ALERTS_CACHE_STORE'),
         'prefix' => 'alerts',
+        'ersatz_pfad' => env('ALERTS_ERSATZ_PFAD', storage_path('framework/alerts-drosselung')),
     ],
 
     /*

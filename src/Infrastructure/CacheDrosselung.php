@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace ITHilbert\Alerts\Infrastructure;
 
 use Carbon\Carbon;
+use Illuminate\Cache\FileStore;
 use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Cache\Factory;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Config\Repository as Config;
+use Illuminate\Filesystem\Filesystem;
 use ITHilbert\Alerts\Application\Drosselung;
 use ITHilbert\Alerts\Domain\Fensterstand;
 use ITHilbert\Alerts\Domain\Fingerabdruck;
@@ -29,23 +31,15 @@ final class CacheDrosselung implements Drosselung
     public function betrete(Fingerabdruck $fingerabdruck): ?int
     {
         try {
-            $cache = $this->cache();
-            $wert = $fingerabdruck->wert;
-            $sekunden = max(1, (int) round((float) $this->config->get('alerts.drosselung.sperre_stunden', 24) * 3600));
-
-            if (! $cache->add($this->schluessel('sperre', $wert), 1, $sekunden)) {
-                $cache->add($this->schluessel('zaehler', $wert), 0, self::ZAEHLER_SEKUNDEN);
-                $cache->increment($this->schluessel('zaehler', $wert));
-
-                return null;
-            }
-
-            $zaehler = (int) $cache->pull($this->schluessel('zaehler', $wert), 0);
-            $this->indexAendern($cache, static fn (array $index): array => array_values(array_unique([...$index, $wert])));
-
-            return $zaehler;
+            return $this->betreteIn($this->cache(), $fingerabdruck->wert);
         } catch (\Throwable $e) {
-            $this->logger->warning('Alerts: Drosselung nicht verfügbar, Meldung wird ohne Sperre verschickt ('.$e::class.').');
+            $this->logger->warning('Alerts: Drosselung nicht verfügbar, Ersatz-Sperre im Dateisystem ('.$e::class.').');
+        }
+
+        try {
+            return $this->betreteIn($this->ersatz(), $fingerabdruck->wert);
+        } catch (\Throwable $e) {
+            $this->logger->warning('Alerts: Ersatz-Sperre nicht verfügbar, Meldung wird ohne Sperre verschickt ('.$e::class.').');
 
             return 0;
         }
@@ -93,7 +87,53 @@ final class CacheDrosselung implements Drosselung
 
     public function gibFrei(string $fingerabdruck): bool
     {
-        $cache = $this->cache();
+        $bekannt = $this->gibFreiIn($this->cache(), $fingerabdruck);
+
+        try {
+            $ersatz = $this->vorhandenerErsatz();
+            $bekannt = ($ersatz !== null && $this->gibFreiIn($ersatz, $fingerabdruck)) || $bekannt;
+        } catch (\Throwable $e) {
+            $this->logger->warning('Alerts: Ersatz-Sperre beim Freigeben nicht erreichbar ('.$e::class.').');
+        }
+
+        return $bekannt;
+    }
+
+    public function gibAlleFrei(): int
+    {
+        $freigegeben = $this->gibAlleFreiIn($this->cache());
+
+        try {
+            $ersatz = $this->vorhandenerErsatz();
+            if ($ersatz !== null) {
+                $freigegeben = array_unique([...$freigegeben, ...$this->gibAlleFreiIn($ersatz)]);
+            }
+        } catch (\Throwable $e) {
+            $this->logger->warning('Alerts: Ersatz-Sperre beim Freigeben nicht erreichbar ('.$e::class.').');
+        }
+
+        return count($freigegeben);
+    }
+
+    private function betreteIn(Cache $cache, string $wert): ?int
+    {
+        $sekunden = max(1, (int) round((float) $this->config->get('alerts.drosselung.sperre_stunden', 24) * 3600));
+
+        if (! $cache->add($this->schluessel('sperre', $wert), 1, $sekunden)) {
+            $cache->add($this->schluessel('zaehler', $wert), 0, self::ZAEHLER_SEKUNDEN);
+            $cache->increment($this->schluessel('zaehler', $wert));
+
+            return null;
+        }
+
+        $zaehler = (int) $cache->pull($this->schluessel('zaehler', $wert), 0);
+        $this->indexAendern($cache, static fn (array $index): array => array_values(array_unique([...$index, $wert])));
+
+        return $zaehler;
+    }
+
+    private function gibFreiIn(Cache $cache, string $fingerabdruck): bool
+    {
         $bekannt = $cache->has($this->schluessel('sperre', $fingerabdruck))
             || $cache->has($this->schluessel('zaehler', $fingerabdruck))
             || in_array($fingerabdruck, $this->index($cache), true);
@@ -104,9 +144,9 @@ final class CacheDrosselung implements Drosselung
         return $bekannt;
     }
 
-    public function gibAlleFrei(): int
+    /** @return list<string> freigegebene Fingerabdrücke */
+    private function gibAlleFreiIn(Cache $cache): array
     {
-        $cache = $this->cache();
         $index = $this->index($cache);
 
         foreach ($index as $fingerabdruck) {
@@ -115,7 +155,24 @@ final class CacheDrosselung implements Drosselung
 
         $cache->forget($this->schluessel('index'));
 
-        return count($index);
+        return $index;
+    }
+
+    /** Ersatz-Sperre im Dateisystem für den Ausfall des Stores; FileStore sperrt per Datei-Lock. */
+    private function ersatz(): Cache
+    {
+        return new CacheRepository(new FileStore(new Filesystem, $this->ersatzPfad()));
+    }
+
+    /** Nur eine schon vorhandene Ersatz-Sperre, damit Freigaben bei gesundem Store nichts anlegen. */
+    private function vorhandenerErsatz(): ?Cache
+    {
+        return is_dir($this->ersatzPfad()) ? $this->ersatz() : null;
+    }
+
+    private function ersatzPfad(): string
+    {
+        return (string) $this->config->get('alerts.drosselung.ersatz_pfad', storage_path('framework/alerts-drosselung'));
     }
 
     private function cache(): Cache
