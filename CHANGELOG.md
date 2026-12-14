@@ -6,6 +6,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## Unveröffentlicht
 
+### Behoben
+
+- Drosselung bei Cache-Ausfall (#3342): Fällt der Cache-Store aus (z.B. `database`-Store ohne Datenbank), ging bisher jede Ausnahme einzeln raus. Jetzt greift eine Ersatz-Sperre im Dateisystem (`ALERTS_ERSATZ_PFAD`, Standard `storage/framework/alerts-drosselung`) mit Sperre und Sammelmeldung. `alerts:reset` räumt sie mit. Scheitert auch sie, wird wie bisher ohne Sperre gemeldet. Bei gesundem Store ändert sich nichts.
+
 ## 1.3.0 – 2026-11-22
 
 ### Hinzugefügt
