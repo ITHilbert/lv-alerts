@@ -10,7 +10,7 @@ use ITHilbert\Alerts\Tests\Fakes\KaputterCacheStore;
 use ITHilbert\Alerts\Tests\LadeKonfig;
 use ITHilbert\Alerts\Tests\TestCase;
 
-/** Drosselung mit Ersatz-Sperre bei Cache-Ausfall (#3342), Spec `.project/features/drossel-ersatz/spec.md`. */
+/** Drosselung mit Ersatz-Sperre bei Cache-Ausfall (#3342), Spec `.project/specs/features/drossel-ersatz.md`. */
 final class DrosselErsatzTest extends TestCase
 {
     use LadeKonfig;

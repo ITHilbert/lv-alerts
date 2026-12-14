@@ -1,6 +1,6 @@
 # Plan: mail-links
 
-Spec: [spec.md](spec.md) · Branch: `fix/mail-links`
+Spec: [mail-links.md](../../specs/features/mail-links.md) · Branch: `fix/mail-links`
 
 ## Aufgaben
 - [x] T1 (AK1–AK4) test-writer: Regressionstest, rot nachweisen

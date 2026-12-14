@@ -1,6 +1,6 @@
 # Plan: grundgeruest
 
-Spec: [spec.md](spec.md) · Branch: `feature/grundgeruest`
+Spec: [grundgeruest.md](../../specs/features/grundgeruest.md) · Branch: `feature/grundgeruest`
 
 ## Hinweise
 - Aufbau wie consentlaw-client: `composer.json` (`ithilbert/alerts`, PHP ^8.5, illuminate ^11 || ^12), Testbench, `extra.laravel.providers`.

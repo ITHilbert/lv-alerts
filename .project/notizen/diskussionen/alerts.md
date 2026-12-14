@@ -2,7 +2,7 @@
 
 ## 1. Status & Kontext
 Aufbau eines zentralen Packages für Störungsmeldungen (Mail + Telegram), das in jedem Projekt installiert ist.
-**Aktueller Status:** `[Beschlossen]`. Spec und Plan: `.project/features/grundgeruest/`.
+**Aktueller Status:** `[Beschlossen]`. Spec: `.project/specs/features/grundgeruest.md`, Plan: `.project/auftraege/grundgeruest/`.
 Stand: 2026-10-20
 
 ## 2. Ausgangslage

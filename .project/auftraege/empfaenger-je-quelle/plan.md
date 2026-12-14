@@ -1,6 +1,6 @@
 # Plan: empfaenger-je-quelle
 
-Spec: [spec.md](spec.md) · Branch: `feature/empfaenger-je-quelle` (Paket-Repo)
+Spec: [empfaenger-je-quelle.md](../../specs/features/empfaenger-je-quelle.md) · Branch: `feature/empfaenger-je-quelle` (Paket-Repo)
 
 ## Aufgaben
 - [x] T1 (AK1–AK5) test-writer: neue Tests, vorhandene Standard-Tests der Sammelwerte anpassen — Tests: tests/Feature/EmpfaengerJeQuelleTest.php, tests/Feature/ScannerRauschenTest.php

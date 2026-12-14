@@ -1,6 +1,6 @@
 # Plan: 404-rauschen
 
-Spec: [spec.md](spec.md) · Branch: `feature/404-rauschen`
+Spec: [404-rauschen.md](../../specs/features/404-rauschen.md) · Branch: `feature/404-rauschen`
 
 ## Aufgaben
 - [x] T1 (AK1–AK5) test-writer: Tests, rot nachweisen
