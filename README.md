@@ -77,6 +77,7 @@ gesetzte Variable.
 | `ALERTS_POSTFACH_TOKEN` | leer | Bearer-Token für das Abholen per HTTP (`POST /alerts/postfach/abholen`). Leer = Route aus (404). |
 | `ALERTS_SPERRE_STUNDEN` | `24` | Sperrdauer pro Fingerabdruck in Stunden. Dezimalwerte sind erlaubt. |
 | `ALERTS_CACHE_STORE` | leer | Cache-Store für Sperren. Leer = Standard-Store der App. |
+| `ALERTS_ERSATZ_PFAD` | `storage/framework/alerts-drosselung` | Verzeichnis der Ersatz-Sperre, wenn der Cache-Store ausfällt. |
 | `ALERTS_EXCEPTIONS` | `true` | Unbehandelte Exceptions erfassen. |
 | `ALERTS_LOG` | `true` | Log-Einträge ab Level `critical` erfassen. |
 | `ALERTS_HTTP_404` | `true` | 404 mit internem Referer erfassen. |
@@ -388,8 +389,17 @@ installiertes `ithilbert/alerts` schlägt die DI-Auflösung fehl.
 - Die Sperre liegt im Cache (`ALERTS_CACHE_STORE`), nicht in der Datenbank. Meldungen funktionieren
   so auch bei ausgefallener Datenbank.
 
-**Fallstrick:** Ist der Cache nicht erreichbar, wird die Meldung ohne Sperre verschickt und der
-Fehler auf `warning` geloggt. Bei einem Cache-Ausfall gibt es also keine Drosselung.
+**Cache-Ausfall:** Ist der Cache nicht erreichbar (z.B. `database`-Store bei gestoppter Datenbank),
+greift eine Ersatz-Sperre im Dateisystem unter `storage/framework/alerts-drosselung` (änderbar
+über `ALERTS_ERSATZ_PFAD`). Sperre und Sammelmeldung „X× seit letzter Meldung“ funktionieren dann
+weiter, der Ausfall wird auf `warning` geloggt. Bei gesundem Cache wird das Verzeichnis nicht
+angelegt. `alerts:reset` hebt auch Sperren der Ersatz-Sperre auf.
+
+**Fallstrick:** Ist auch die Ersatz-Sperre nicht beschreibbar, wird die Meldung ohne Sperre
+verschickt und auf `warning` geloggt. Eine Meldung geht nie verloren, eine Flut ist dann aber
+möglich. Die Fensterzählung je Quelle (z.B. 404-Häufung) hat keinen Ersatz: Bei Cache-Ausfall
+wird jeder Eintrag einzeln gemeldet. Kommt der Cache zurück, solange die Ersatz-Sperre noch
+läuft, kann eine weitere Meldung durchgehen.
 
 ### Freigabe per Befehl
 

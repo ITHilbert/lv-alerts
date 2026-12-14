@@ -80,6 +80,15 @@ abstract class TestCase extends Testbench
     /** @var list<MessageLogged> */
     protected array $logs = [];
 
+    /** Ersatz-Sperre der Drosselung je Test in einem frischen Temp-Verzeichnis (nie im Projekt, nichts überdauert den Test). */
+    protected string $ersatzPfad;
+
+    /**
+     * Abschalten nur in Tests, die die geladene Config mit dem Paket-Standard vergleichen
+     * (ProjektConfigTest); diese Tests dürfen die Ersatz-Sperre nicht beschreiben (gesunder Store).
+     */
+    protected bool $ersatzPfadIsolieren = true;
+
     protected function getPackageProviders($app): array
     {
         return [AlertsServiceProvider::class];
@@ -133,6 +142,31 @@ abstract class TestCase extends Testbench
         Event::listen(MessageLogged::class, function (MessageLogged $eintrag): void {
             $this->logs[] = $eintrag;
         });
+
+        // Bewusst nicht angelegt: Tests prüfen „nicht angelegt“.
+        $this->ersatzPfad = sys_get_temp_dir().'/alerts-ersatz-test-'.bin2hex(random_bytes(6));
+        if ($this->ersatzPfadIsolieren) {
+            config(['alerts.drosselung.ersatz_pfad' => $this->ersatzPfad]);
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        $this->verzeichnisLoeschen($this->ersatzPfad);
+
+        parent::tearDown();
+    }
+
+    private function verzeichnisLoeschen(string $pfad): void
+    {
+        if (! is_dir($pfad)) {
+            return;
+        }
+
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($pfad, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST) as $eintrag) {
+            $eintrag->isDir() ? rmdir($eintrag->getPathname()) : unlink($eintrag->getPathname());
+        }
+        rmdir($pfad);
     }
 
     // ── Auslösen ─────────────────────────────────────────────────────────────

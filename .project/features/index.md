@@ -3,6 +3,8 @@
 
 ## Geplant
 
+- [drossel-ersatz](drossel-ersatz/spec.md) — Ersatz-Sperre im Dateisystem, wenn der Cache-Store der Drosselung ausfällt (#3342)
+
 ## Fertig
 - [push-kanaele](push-kanaele/spec.md) — Kanal ntfy (eigener Server), Kanal datenbank als Postfach mit Abholen per HTTP und Port, Push ohne URL und Details (#2036) — gemergt 2026-11-22, 1.3.0
 - [empfaenger-je-quelle](empfaenger-je-quelle/spec.md) — Mail-Empfänger und Kanäle je Quelle per .env, Sammel-Standard 1/600 s (#1295, 1.2.0)

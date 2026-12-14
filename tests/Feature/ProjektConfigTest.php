@@ -16,6 +16,9 @@ use Orchestra\Testbench\Attributes\DefineEnvironment;
  */
 final class ProjektConfigTest extends TestCase
 {
+    /** Vergleicht `alerts.drosselung` mit dem Paket-Standard, daher kein eigener Ersatzpfad. */
+    protected bool $ersatzPfadIsolieren = false;
+
     /** @return array<string, mixed> */
     private function paket(): array
     {
