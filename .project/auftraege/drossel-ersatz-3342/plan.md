@@ -1,6 +1,6 @@
 # Plan drossel-ersatz (#3342)
 
-Stand: T1 umgesetzt (5094114, be93ea4), Tests isoliert; nächster Schritt abschliessen.
+Stand: gemergt 8daaf7c (ABSCHLUSS: OK), 1.3.1.
 Bestehende Tests: tests/Feature/DrosselungTest.php, tests/Feature/ScannerRauschenTest.php (Fake KaputterCacheStore), tests/Feature/Http404RauschenTest.php
 
 ## Gehört in ein Paket für alle?
