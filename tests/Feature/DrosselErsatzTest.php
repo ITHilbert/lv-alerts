@@ -15,23 +15,11 @@ final class DrosselErsatzTest extends TestCase
 {
     use LadeKonfig;
 
-    private string $ersatz;
-
     /** Pfad unter einer vorhandenen Datei: dort kann kein Verzeichnis entstehen. */
     private ?string $blockierDatei = null;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        // Frisches Verzeichnis außerhalb des Projekts; bewusst nicht angelegt (AK5 prüft „nicht angelegt“).
-        $this->ersatz = sys_get_temp_dir().'/alerts-ersatz-test-'.bin2hex(random_bytes(6));
-        config(['alerts.drosselung.ersatz_pfad' => $this->ersatz]);
-    }
-
     protected function tearDown(): void
     {
-        $this->loeschen($this->ersatz);
         if ($this->blockierDatei !== null && is_file($this->blockierDatei)) {
             unlink($this->blockierDatei);
         }
@@ -53,7 +41,7 @@ final class DrosselErsatzTest extends TestCase
         config([
             'database.connections.weg' => [
                 'driver' => 'sqlite',
-                'database' => $this->ersatz.'-gibt-es-nicht/datenbank.sqlite',
+                'database' => $this->ersatzPfad.'-gibt-es-nicht/datenbank.sqlite',
                 'prefix' => '',
                 'foreign_key_constraints' => false,
             ],
@@ -69,7 +57,7 @@ final class DrosselErsatzTest extends TestCase
 
     private function ersatzPfadNichtBeschreibbar(): void
     {
-        $this->blockierDatei = $this->ersatz.'-datei';
+        $this->blockierDatei = $this->ersatzPfad.'-datei';
         file_put_contents($this->blockierDatei, 'x');
         config(['alerts.drosselung.ersatz_pfad' => $this->blockierDatei.'/drosselung']);
     }
@@ -77,28 +65,16 @@ final class DrosselErsatzTest extends TestCase
     /** @return list<string> */
     private function ersatzDateien(): array
     {
-        if (! is_dir($this->ersatz)) {
+        if (! is_dir($this->ersatzPfad)) {
             return [];
         }
 
         $dateien = [];
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->ersatz, \FilesystemIterator::SKIP_DOTS)) as $datei) {
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->ersatzPfad, \FilesystemIterator::SKIP_DOTS)) as $datei) {
             $dateien[] = $datei->getPathname();
         }
 
         return $dateien;
-    }
-
-    private function loeschen(string $pfad): void
-    {
-        if (! is_dir($pfad)) {
-            return;
-        }
-
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($pfad, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST) as $eintrag) {
-            $eintrag->isDir() ? rmdir($eintrag->getPathname()) : unlink($eintrag->getPathname());
-        }
-        rmdir($pfad);
     }
 
     // ── AK1 ──────────────────────────────────────────────────────────────────
