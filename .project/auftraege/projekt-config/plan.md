@@ -1,6 +1,6 @@
 # Plan: projekt-config
 
-Spec: [spec.md](spec.md) · Branch: `feature/projekt-config`
+Spec: [projekt-config.md](../../specs/features/projekt-config.md) · Branch: `feature/projekt-config`
 
 ## Aufgaben
 - [x] T1 (AK1–AK6) test-writer: Tests, rot nachweisen

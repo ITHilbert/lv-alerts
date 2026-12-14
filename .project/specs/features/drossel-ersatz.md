@@ -1,9 +1,17 @@
-# Drosselung mit Ersatz-Sperre bei Cache-Ausfall (#3342)
+<!-- spec-status: ungeprueft -->
+# Drosselung mit Ersatz-Sperre bei Cache-Ausfall
 
-## Ziel
-Fällt der Cache-Store der Drosselung aus (z. B. `CACHE_STORE=database` und die Datenbank ist gestoppt), greifen Sperre (AK8) und Sammelmeldung (AK9 aus `grundgeruest`) weiter. Bisher ging dann jede Ausnahme einzeln raus (13.12.2026: 98 Mails „QueryException … Connection refused“ in 4 Minuten aus consentlaw).
+## Zweck
+Fällt der Cache-Store der Drosselung aus (z. B. `CACHE_STORE=database` und die Datenbank ist gestoppt), greifen Sperre (AK8) und Sammelmeldung (AK9 aus [grundgeruest](grundgeruest.md)) weiter. Ohne Ersatz ging jede Ausnahme einzeln raus (13.12.2026: 98 Mails „QueryException … Connection refused“ in 4 Minuten aus consentlaw). Eingeführt mit #3342.
 
-## Kriterien
+## Regeln
+- Store kommt zurück, während die Ersatz-Sperre noch läuft: Der gesunde Store kennt die Sperre nicht, es geht höchstens eine weitere Meldung raus. Bewusst hingenommen (kein Abgleich der Sperren und Zähler zwischen Store und Ersatz).
+- Mehrere Prozesse (Queue-Worker) gleichzeitig: Der Datei-Cache nutzt `add` mit Dateisperre (FileStore ist LockProvider).
+- Keine Ersatz-Zählung für das Sammeln je Quelle (`zaehleImFenster`); siehe AK3.
+- Jede Anfrage versucht zuerst den Store (keine Erkennung „Store ist weg“ über mehrere Anfragen hinweg).
+- Verhalten von `alerts:reset`, solange der Store selbst noch ausfällt, bleibt unverändert.
+
+## Akzeptanzkriterien
 - **AK1 — Ersatz-Sperre:** Gegeben der Cache-Store der Drosselung wirft bei jedem Zugriff (z. B. Datenbank-Verbindung weg), wenn 50 Ausnahmen mit demselben Fingerabdruck gemeldet werden, dann geht höchstens 1 Meldung je Kanal raus.
 - **AK2 — Sammelmeldung über die Ersatz-Sperre:** Gegeben der Store ist weiter weg und die Sperre (`ALERTS_SPERRE_STUNDEN`) ist abgelaufen, wenn derselbe Fehler erneut auftritt, dann enthält die neue Meldung „X× seit letzter Meldung“ mit der Zahl der unterdrückten Auftreten.
 - **AK3 — entfällt:** Fensterzählung je Quelle (`zaehleImFenster`) bleibt bei Cache-Ausfall wie bisher (Einzelmeldung, AK16 in `404-rauschen`/Scanner-Rauschen); siehe Nicht-Ziele.
@@ -12,12 +20,5 @@ Fällt der Cache-Store der Drosselung aus (z. B. `CACHE_STORE=database` und die 
 - **AK6 — Letzter Ausweg:** Scheitert auch die Ersatz-Sperre (z. B. Pfad nicht beschreibbar), dann wird wie bisher ohne Sperre gemeldet und eine Warnung geloggt; eine Meldung geht nie verloren.
 - **AK7 — Freigabe:** `alerts:reset <fingerabdruck>` und `alerts:reset --all` heben auch Sperren der Ersatz-Sperre auf (soweit erreichbar; ein Fehler dort bricht den Befehl nicht ab). Ein Fingerabdruck gilt als bekannt, wenn der Store oder die Ersatz-Sperre ihn kennt.
 
-## Randfälle
-- Store kommt zurück, während die Ersatz-Sperre noch läuft: Der gesunde Store kennt die Sperre nicht, es geht höchstens eine weitere Meldung raus. Bewusst hingenommen (kein Abgleich zwischen den Stores).
-- Mehrere Prozesse (Queue-Worker) gleichzeitig: Der Datei-Cache nutzt `add` mit Dateisperre (FileStore ist LockProvider).
-
-## Nicht-Ziele
-- Keine Ersatz-Zählung für das Sammeln je Quelle (`zaehleImFenster`): Das widerspräche AK16 (Einzelmeldung bei Cache-Ausfall) und ist nicht Teil von #3342 (gleicher Fingerabdruck). Bei Bedarf eigener Task.
-- Verhalten von `alerts:reset`, solange der Store selbst noch ausfällt, bleibt unverändert.
-- Kein Abgleich der Zähler zwischen Store und Ersatz.
-- Keine Erkennung „Store ist weg“ über mehrere Anfragen hinweg (jede Anfrage versucht zuerst den Store).
+## Offene Punkte
+- AK3 verweist auf „AK16 in `404-rauschen`/Scanner-Rauschen“ und auf „Nicht-Ziele“: [404-rauschen](404-rauschen.md) hat kein AK16, gemeint ist die Spec Scanner-Rauschen im Host (`packages_dev/.project/specs/features/alerts/scanner-rauschen.md`); die Nicht-Ziele stehen jetzt unter `## Regeln`. Wortlaut des AK bleibt wegen der Tests, Verweis bei der Prüfung klären.
