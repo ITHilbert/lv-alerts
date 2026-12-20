@@ -278,7 +278,10 @@ typische Scanner-Ziele: Umgebungsdateien (`.env`, `*.env`, `.env.*`), `.git`, Wo
 (`wp-json`, `wp-login.php`, `wp-admin/*`, `xmlrpc.php` …), phpMyAdmin, GraphQL (`graphql`,
 `*/graphql`), falsch aufgelöste `mailto:`/`tel:`-Links, Backups (`*.sql`, `*.bak` …) und
 Sitemap-Varianten (`sitemap_index.xml`, `wp-sitemap.xml`, `sitemap.xml.gz`, `sitemaps.xml` …; die
-echte `/sitemap.xml` bleibt meldepflichtig).
+echte `/sitemap.xml` bleibt meldepflichtig), Source-Maps (`*.map`), `config.json` und `config.js`
+(nur im Wurzelpfad), Laravel-Debugwerkzeuge (`telescope`, `telescope/*`, `_ignition/*`), Joomla
+(`administrator/*`, `plugins/system/*`, `language/*/*.ini`) und Livewire (`livewire/update`,
+`public/livewire/*`; `/livewire/livewire.js` bleibt meldepflichtig).
 Muster wie bei `http_404_ignorieren` (`Request::is()`, gegen den dekodierten Pfad: `/%2Eenv`
 gilt als `.env`). Gewöhnliche Seitenpfade wie `/wp-tipps` oder `/kontakt` trifft kein Muster.
 

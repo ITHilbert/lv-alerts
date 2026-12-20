@@ -6,6 +6,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## Unveröffentlicht
 
+## 1.3.2 – 2026-12-20
+
+### Behoben
+
+- Scanner-Liste der 404-Erfassung erweitert (#4427): Source-Maps (`*.map`), `config.json`, `config.js`, `telescope`, `telescope/*`, `_ignition/*`, Joomla-Pfade (`administrator/*`, `plugins/system/*`, `language/*/*.ini`) sowie `livewire/update` und `public/livewire/*` lösen keine Mail mehr aus. Eigene Listen in `http_404_scanner` bleiben unberührt.
+
 ## 1.3.1 – 2026-12-14
 
 ### Behoben

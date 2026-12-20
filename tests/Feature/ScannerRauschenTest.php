@@ -36,6 +36,14 @@ final class ScannerRauschenTest extends TestCase
         '/sitemap-index.xml', '/sitemap-index.xml.gz', '/sitemaps.xml',
     ];
 
+    /** AK19 (#4427): weitere Scanner-Pfade aus dem 404-Check vom 20.12.2026. */
+    private const WEITERE_SCANNER_PFADE = [
+        '/app.js.map', '/css/app.css.map', '/_kit/mail-schutz.js.map', '/vendor/consentlaw/banner.js.map',
+        '/config.json', '/config.js', '/telescope', '/telescope/requests', '/_ignition/health-check',
+        '/plugins/system/sourcerer/sourcerer.xml', '/administrator/manifests/packages/pkg_sourcerer.xml',
+        '/language/en-GB/en-GB.pkg_sourcerer.sys.ini', '/livewire/update', '/public/livewire/update',
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -1124,6 +1132,39 @@ final class ScannerRauschenTest extends TestCase
         // Quelle ändern: ohne Scanner-Liste wird derselbe Pfad gemeldet.
         config(['alerts.erfassung.http_404_scanner' => []]);
         $this->anfrage('/wp-sitemap.xml');
+        $this->assertEineMeldung();
+    }
+
+    // AK19
+    public function test_weitere_scanner_pfade_aus_dem_paket_standard_werden_nicht_gemeldet(): void
+    {
+        foreach (self::WEITERE_SCANNER_PFADE as $pfad) {
+            $this->anfrage($pfad, weiter: false);
+            $this->assertKeineMeldung();
+        }
+
+        // Gegenprobe: ähnliche, aber echte Pfade der App werden gemeldet.
+        $this->anfrage('/js/app.js', weiter: false);
+        $this->anfrage('/assets/config.json', weiter: false);
+        $this->anfrage('/livewire/livewire.js', weiter: false);
+        $this->anfrage('/language/de', weiter: false);
+
+        $this->assertCount(4, $this->mails());
+        $this->assertStringContainsString('/js/app.js', $this->mailText($this->mail(0)));
+        $this->assertStringContainsString('/assets/config.json', $this->mailText($this->mail(1)));
+        $this->assertStringContainsString('/livewire/livewire.js', $this->mailText($this->mail(2)));
+        $this->assertStringContainsString('/language/de', $this->mailText($this->mail(3)));
+    }
+
+    // AK19
+    public function test_weitere_scanner_muster_stehen_in_der_scanner_liste(): void
+    {
+        $this->anfrage('/_kit/mail-schutz.js.map');
+        $this->assertKeineMeldung();
+
+        // Quelle ändern: ohne Scanner-Liste wird derselbe Pfad gemeldet.
+        config(['alerts.erfassung.http_404_scanner' => []]);
+        $this->anfrage('/_kit/mail-schutz.js.map');
         $this->assertEineMeldung();
     }
 }
