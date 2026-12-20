@@ -229,6 +229,14 @@ return [
             // Keine Platzhalter wie sitemap*, sonst trifft es die echte Sitemap.
             'sitemap_index.xml', 'wp-sitemap.xml', 'sitemap.xml.gz', 'sitemap_index.xml.gz',
             'sitemap-index.xml', 'sitemap-index.xml.gz', 'sitemaps.xml',
+            // Source-Maps und Konfigurationsdateien (#4427); config.* nur im Wurzelpfad
+            '*.map', 'config.json', 'config.js',
+            // Laravel-Debugwerkzeuge (#4427): ist Telescope installiert, antwortet die Route selbst
+            'telescope', 'telescope/*', '_ignition/*',
+            // Joomla (#4427), z. B. Plugin Sourcerer
+            'administrator/*', 'plugins/system/*', 'language/*/*.ini',
+            // Livewire (#4427): Livewire 3 beantwortet /livewire/update selbst, Livewire 4 nutzt eine gehashte Update-URI
+            'livewire/update', 'public/livewire/*',
         ],
         'http_404_sammeln' => [
             'ab' => env('ALERTS_HTTP_404_SAMMELN_AB', 1),
