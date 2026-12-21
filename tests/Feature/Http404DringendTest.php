@@ -152,6 +152,17 @@ final class Http404DringendTest extends TestCase
         $this->assertCount(3, $this->mails());
     }
 
+    // AK12 (Review-Fund): auch als Array in config/alerts.php sind führender / und Leerzeichen egal
+    public function test_array_aus_der_projekt_config_mit_schraegstrich_und_leerzeichen(): void
+    {
+        config(['alerts.erfassung.http_404_dringend' => ['/impressum', ' agb ', '']]);
+
+        $this->nichtGefunden('/impressum');
+        $this->nichtGefunden('/agb');
+
+        $this->assertCount(2, $this->mails());
+    }
+
     // ── AK13 ─────────────────────────────────────────────────────────────────
 
     // AK13

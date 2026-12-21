@@ -39,7 +39,7 @@ final class NichtGefundenErfasser
         $referer = $this->bereinigteUrl((string) $request->headers->get('referer'));
 
         // Die Liste der dringenden Pfade gibt das Projekt bewusst vor, sie geht Scanner- und Ignorierliste vor.
-        if ($this->passt($request, 'alerts.erfassung.http_404_dringend')) {
+        if ($this->passt($request, 'alerts.erfassung.http_404_dringend', normalisieren: true)) {
             $this->meldeDringend($request, $referer, $herkunft);
 
             return;
@@ -91,12 +91,16 @@ final class NichtGefundenErfasser
     }
 
     /** Muster wie bei Request::is(): ohne führenden /, * als Platzhalter, Groß-/Kleinschreibung egal, dekodierter Pfad. */
-    private function passt(Request $request, string $schluessel): bool
+    private function passt(Request $request, string $schluessel, bool $normalisieren = false): bool
     {
-        $muster = array_values(array_filter(
-            (array) $this->config->get($schluessel, []),
-            static fn (mixed $eintrag): bool => is_string($eintrag) && $eintrag !== '',
-        ));
+        $eintraege = array_filter((array) $this->config->get($schluessel, []), 'is_string');
+
+        if ($normalisieren) {
+            // Wie bei ALERTS_404_DRINGEND: führender / und Leerzeichen egal, auch als Array in config/alerts.php.
+            $eintraege = array_map(static fn (string $eintrag): string => ltrim(trim($eintrag), '/'), $eintraege);
+        }
+
+        $muster = array_values(array_filter($eintraege, static fn (string $eintrag): bool => $eintrag !== ''));
 
         return $muster !== [] && Str::is($muster, $request->decodedPath(), true);
     }
