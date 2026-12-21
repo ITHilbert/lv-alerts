@@ -15,7 +15,7 @@ use ITHilbert\Alerts\Exceptions\TagessammlungNichtVerfuegbar;
 
 /**
  * Verschickt die 404-Sammelmail eines Tages über die Kanäle der Quelle 404 und leert danach die Sammlung.
- * Ohne Drosselung: Einmaligkeit kommt aus dem Leeren, so blockiert keine 24-h-Sperre eines anderen Tages.
+ * Ohne Drosselung: Einmaligkeit kommt aus dem Entnehmen (Lesen und Leeren in einem Schritt), so blockiert keine 24-h-Sperre eines anderen Tages.
  */
 final class VersendeSammelmail404
 {
@@ -34,7 +34,7 @@ final class VersendeSammelmail404
      */
     public function ausfuehren(CarbonImmutable $tag): ?Sammelbericht404
     {
-        $stand = $this->sammlung->lies($tag);
+        $stand = $this->sammlung->entnimm($tag);
 
         if ($stand->istLeer()) {
             return null;
@@ -55,8 +55,6 @@ final class VersendeSammelmail404
             freigabeLink: '',
             sammelbericht: $bericht,
         ));
-
-        $this->sammlung->leere($tag);
 
         return $bericht;
     }
