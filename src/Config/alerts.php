@@ -237,6 +237,9 @@ return [
             'administrator/*', 'plugins/system/*', 'language/*/*.ini',
             // Livewire (#4427): Livewire 3 beantwortet /livewire/update selbst, Livewire 4 nutzt eine gehashte Update-URI
             'livewire/update', 'public/livewire/*',
+            // Konfig-Sonden (#4448): Build-Manifeste, Laufzeit- und Firebase-Konfiguration, OpenID-Discovery; nur im Wurzelpfad
+            '.vite/*', 'asset-manifest.json', 'env.js', 'env.json', 'runtime-config.js', 'runtime-config.json',
+            'firebase-config.json', '.well-known/openid-configuration',
         ],
         'http_404_sammeln' => [
             'ab' => env('ALERTS_HTTP_404_SAMMELN_AB', 1),

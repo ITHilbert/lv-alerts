@@ -281,7 +281,9 @@ Sitemap-Varianten (`sitemap_index.xml`, `wp-sitemap.xml`, `sitemap.xml.gz`, `sit
 echte `/sitemap.xml` bleibt meldepflichtig), Source-Maps (`*.map`), `config.json` und `config.js`
 (nur im Wurzelpfad), Laravel-Debugwerkzeuge (`telescope`, `telescope/*`, `_ignition/*`), Joomla
 (`administrator/*`, `plugins/system/*`, `language/*/*.ini`) und Livewire (`livewire/update`,
-`public/livewire/*`; `/livewire/livewire.js` bleibt meldepflichtig).
+`public/livewire/*`; `/livewire/livewire.js` bleibt meldepflichtig) sowie Konfig-Sonden im
+Wurzelpfad (`.vite/*`, `asset-manifest.json`, `env.js`, `env.json`, `runtime-config.js`,
+`runtime-config.json`, `firebase-config.json`, `.well-known/openid-configuration`).
 Muster wie bei `http_404_ignorieren` (`Request::is()`, gegen den dekodierten Pfad: `/%2Eenv`
 gilt als `.env`). Gewöhnliche Seitenpfade wie `/wp-tipps` oder `/kontakt` trifft kein Muster.
 
