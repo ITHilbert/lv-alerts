@@ -6,6 +6,29 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## Unveröffentlicht
 
+## 2.0.0 – 2026-12-21
+
+### Geändert (Standardverhalten aller Apps, #4450)
+
+- 404 werden nicht mehr einzeln gemeldet, sondern als **eine Sammelmail pro Tag** (`alerts:404-sammelmail`, vom Package täglich um `ALERTS_404_SAMMELMAIL_UHRZEIT`, Standard 07:00, im Scheduler eingetragen). Oben „Eigene tote Links“, darunter „Weitere 404“ (jetzt auch ohne oder mit fremdem Referer); je Pfad Anzahl, Referer, Quellen. Scanner- und Ignorier-Pfade bleiben draußen.
+- Exceptions und Log-Einträge ab `critical` tragen `[DRINGEND]` vor dem Betreff (auch Telegram, ntfy, Postfach).
+
+### Neu
+
+- `ALERTS_404_DRINGEND` (Config `alerts.erfassung.http_404_dringend`): 404 auf diesen Pfaden (z. B. `impressum,datenschutz,agb`) gehen sofort mit `[DRINGEND]` raus. Standard: leer.
+- `ALERTS_404_SAMMELMAIL_UHRZEIT`, `alerts.erfassung.http_404_sammelmail.pfade` (Standard 100).
+
+### Entfernt
+
+- Mail „Häufung von 404 (eine Quelle)“ und die Einstellung `http_404_sammeln` (`ALERTS_HTTP_404_SAMMELN_AB`, `ALERTS_HTTP_404_SAMMELN_FENSTER`); gesetzte Werte werden ignoriert.
+- `Drosselung::zaehleImFenster()` und `Domain\Fensterstand` (nur intern genutzt).
+
+### Upgrade
+
+- Composer-Bedingung auf `^2.0` heben (bei `dev-main` nichts zu tun).
+- Cron `* * * * * php artisan schedule:run` muss laufen, sonst kommt keine Sammelmail (`php artisan schedule:list` zeigt `alerts:404-sammelmail`).
+- Dringende Pfade je Website in `.env` setzen: `ALERTS_404_DRINGEND="impressum,datenschutz,agb,widerruf"`.
+
 ## 1.3.3 – 2026-12-21
 
 ### Behoben
