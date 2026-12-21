@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace ITHilbert\Alerts\Tests\Feature;
 
 use Illuminate\Cache\Repository;
-use ITHilbert\Alerts\Application\Drosselung;
 use ITHilbert\Alerts\Tests\Fakes\KaputterCacheStore;
 use ITHilbert\Alerts\Tests\LadeKonfig;
 use ITHilbert\Alerts\Tests\TestCase;
@@ -167,7 +166,7 @@ final class DrosselErsatzTest extends TestCase
 
         $this->meldeException($this->ausnahme());
         $this->meldeException($this->ausnahme());
-        $this->app->make(Drosselung::class)->zaehleImFenster('404.quelle', '/a', 60, 5);
+        $this->get('/gibt-es-nicht')->assertNotFound(); // 404-Tagessammlung im Store der Drosselung (404-sammelmail AK16)
         $this->artisan('alerts:reset', ['--all' => true])->assertExitCode(0);
 
         $this->assertEineMeldung();

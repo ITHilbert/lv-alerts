@@ -44,11 +44,18 @@ final class KanaeleJeQuelleTest extends TestCase
                 default => new \LogicException("Fehler {$n}"),
             }),
             'log' => Log::critical("Kritisch Nummer {$n} Bereich".chr(96 + $n)),
-            '404' => $this->get("/gibt-es-nicht-{$n}", ['Referer' => 'http://localhost/start'])->assertNotFound(),
+            // Sofort meldet ein 404 nur als dringender Pfad (404-sammelmail AK11).
+            '404' => $this->dringend404("/gibt-es-nicht-{$n}"),
             '403' => $this->actingAs((new User)->forceFill(['id' => 42, 'name' => 'Erika', 'email' => 'e@example.com']))
                 ->get('/verboten')->assertForbidden(),
             default => throw new \InvalidArgumentException($quelle),
         };
+    }
+
+    private function dringend404(string $pfad): void
+    {
+        config(['alerts.erfassung.http_404_dringend' => ['gibt-es-nicht-*']]);
+        $this->get($pfad, ['Referer' => 'http://localhost/start'])->assertNotFound();
     }
 
     private function andereQuelle(string $quelle): string

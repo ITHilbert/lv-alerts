@@ -19,7 +19,7 @@ final class ExceptionErfassungTest extends TestCase
         $this->assertEineMeldung();
 
         $mail = $this->mailText($this->mail());
-        $this->assertSame('[Testprojekt] RuntimeException', $this->betreff($this->mail()));
+        $this->assertSame('[DRINGEND] [Testprojekt] RuntimeException', $this->betreff($this->mail())); // 404-sammelmail AK14
         $this->assertStringContainsString('Quelle: Exception', $mail);
         $this->assertStringContainsString('TestCase.php:', $mail, 'Ort (Datei:Zeile) fehlt.');
         $this->assertStringContainsString('Datenbank nicht erreichbar', $mail, 'Mail enthält standardmäßig den Fehlertext.');

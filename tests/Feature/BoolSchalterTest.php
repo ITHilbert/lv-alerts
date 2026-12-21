@@ -110,7 +110,8 @@ final class BoolSchalterTest extends TestCase
         match ($quelle) {
             'log' => Log::critical("Import {$n} abgebrochen!x{$n}", ['alert_key' => "log.{$n}"]),
             'exception' => $this->meldeException($n === 1 ? $this->ausnahme() : $this->andereAusnahme()),
-            '404' => $this->get("/gibt-es-nicht-{$n}", ['Referer' => 'http://localhost/start']),
+            // Sofort meldet ein 404 nur als dringender Pfad (404-sammelmail AK11).
+            '404' => $this->withConfig404Dringend()->get("/gibt-es-nicht-{$n}", ['Referer' => 'http://localhost/start']),
             '403' => $this->actingAs($this->nutzer())->get('/verboten'),
         };
     }
@@ -362,5 +363,13 @@ final class BoolSchalterTest extends TestCase
 
         $this->assertStringContainsString('GEHEIMER-FEHLERTEXT', $this->mailText($this->mail()));
         $this->assertStringNotContainsString('GEHEIMER-FEHLERTEXT', $this->telegramText());
+    }
+
+    /** Macht `/gibt-es-nicht-*` zum dringenden Pfad (404-sammelmail AK11), damit der 404 sofort meldet. */
+    private function withConfig404Dringend(): static
+    {
+        config(['alerts.erfassung.http_404_dringend' => ['gibt-es-nicht-*']]);
+
+        return $this;
     }
 }

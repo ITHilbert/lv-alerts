@@ -187,6 +187,7 @@ final class NtfyKanalTest extends TestCase
         $this->ntfyEinrichten('ntfy,telegram');
 
         $this->melde(details: ['kunde' => 'DETAIL-WERT-4711']);
+        config(['alerts.erfassung.http_404_dringend' => ['geheimer-pfad-xyz']]); // sofortige 404-Meldung (404-sammelmail AK11)
         $this->get('/geheimer-pfad-xyz', ['Referer' => 'http://localhost/start'])->assertNotFound();
 
         // Gegenprobe: Telegram (unverändert) enthält Details bzw. URL; Aufbau greift.

@@ -7,7 +7,7 @@ namespace ITHilbert\Alerts\Tests\Feature;
 use Illuminate\Foundation\Auth\User;
 use ITHilbert\Alerts\Tests\TestCase;
 
-/** AK5–AK7 (404 mit internem Referer, 403 nur bei angemeldetem Nutzer). */
+/** AK5–AK7 (404 sofort nur bei dringendem Pfad – 404-sammelmail, 403 nur bei angemeldetem Nutzer). */
 final class HttpStatusErfassungTest extends TestCase
 {
     private function nutzer(): User
@@ -17,17 +17,12 @@ final class HttpStatusErfassungTest extends TestCase
 
     // ── 404 ──────────────────────────────────────────────────────────────────
 
-    public function test_404_mit_internem_referer_wird_gemeldet(): void
+    // 404-sammelmail AK1 (ersetzt grundgeruest AK5: keine Einzelmeldung mehr je 404 mit internem Referer)
+    public function test_404_mit_internem_referer_wird_nicht_sofort_gemeldet(): void
     {
         $this->get('/gibt-es-nicht', ['Referer' => 'http://localhost/start?q=suche'])->assertNotFound();
 
-        $this->assertEineMeldung();
-        $mail = $this->mailText($this->mail());
-        $this->assertStringContainsString('Quelle: 404', $mail);
-        $this->assertStringContainsString('/gibt-es-nicht', $mail);
-        $this->assertStringContainsString('/start', $mail);
-        $this->assertStringNotContainsString('q=suche', $mail, 'Query-String des Referers gehört nicht in die Meldung.');
-        $this->fingerabdruckAus($mail);
+        $this->assertKeineMeldung();
     }
 
     public function test_404_ohne_referer_wird_ignoriert(): void
@@ -47,8 +42,8 @@ final class HttpStatusErfassungTest extends TestCase
 
     public function test_gleiche_tote_url_von_verschiedenen_seiten_ergibt_eine_meldung(): void
     {
-        // Eine Meldung je URL kommt aus der Fingerabdruck-Drosselung; das Sammeln bekommt dafür die Werte 5 / 60 s.
-        config(['alerts.erfassung.http_404_sammeln' => ['ab' => 5, 'fenster_sekunden' => 60]]);
+        // Sofort gemeldet wird nur ein dringender Pfad (404-sammelmail AK11); eine Meldung je URL kommt aus der Drosselung.
+        config(['alerts.erfassung.http_404_dringend' => ['gibt-es-nicht']]);
 
         $this->get('/gibt-es-nicht', ['Referer' => 'http://localhost/a']);
         $this->get('/gibt-es-nicht', ['Referer' => 'http://localhost/b']);
@@ -58,7 +53,7 @@ final class HttpStatusErfassungTest extends TestCase
 
     public function test_404_erfassung_abgeschaltet(): void
     {
-        config(['alerts.erfassung.http_404' => false]);
+        config(['alerts.erfassung.http_404' => false, 'alerts.erfassung.http_404_dringend' => ['gibt-es-nicht']]);
 
         $this->get('/gibt-es-nicht', ['Referer' => 'http://localhost/start']);
 
