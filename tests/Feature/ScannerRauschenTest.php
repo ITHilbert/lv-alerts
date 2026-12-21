@@ -44,6 +44,12 @@ final class ScannerRauschenTest extends TestCase
         '/language/en-GB/en-GB.pkg_sourcerer.sys.ini', '/livewire/update', '/public/livewire/update',
     ];
 
+    /** AK20 (#4448): Konfig-Sonden aus dem 404-Check vom 21.12.2026. */
+    private const KONFIG_SONDEN = [
+        '/.vite/manifest.json', '/asset-manifest.json', '/env.js', '/env.json', '/.env.production',
+        '/runtime-config.js', '/runtime-config.json', '/firebase-config.json', '/.well-known/openid-configuration',
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -1165,6 +1171,38 @@ final class ScannerRauschenTest extends TestCase
         // Quelle ändern: ohne Scanner-Liste wird derselbe Pfad gemeldet.
         config(['alerts.erfassung.http_404_scanner' => []]);
         $this->anfrage('/_kit/mail-schutz.js.map');
+        $this->assertEineMeldung();
+    }
+
+    // AK20
+    public function test_konfig_sonden_aus_dem_paket_standard_werden_nicht_gemeldet(): void
+    {
+        foreach (self::KONFIG_SONDEN as $pfad) {
+            $this->anfrage($pfad, weiter: false);
+            $this->assertKeineMeldung();
+        }
+
+        // Gegenprobe: ähnliche, aber echte Pfade der App werden gemeldet.
+        $gegenprobe = ['/js/env.js', '/build/manifest.json', '/assets/js/auth.js', '/.well-known/security.txt'];
+        foreach ($gegenprobe as $pfad) {
+            $this->anfrage($pfad, weiter: false);
+        }
+
+        $this->assertCount(4, $this->mails());
+        foreach ($gegenprobe as $i => $pfad) {
+            $this->assertStringContainsString($pfad, $this->mailText($this->mail($i)));
+        }
+    }
+
+    // AK20
+    public function test_konfig_sonden_stehen_in_der_scanner_liste(): void
+    {
+        $this->anfrage('/runtime-config.json');
+        $this->assertKeineMeldung();
+
+        // Quelle ändern: ohne Scanner-Liste wird derselbe Pfad gemeldet.
+        config(['alerts.erfassung.http_404_scanner' => []]);
+        $this->anfrage('/runtime-config.json');
         $this->assertEineMeldung();
     }
 }
