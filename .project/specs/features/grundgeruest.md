@@ -14,7 +14,7 @@ Ergänzt durch [404-rauschen](404-rauschen.md) (AK5), [mail-links](mail-links.md
 - `abort(500)` ohne Exception ist eine `HttpException` und wird nach AK3 nicht gemeldet.
 - Parallele Anfragen mit demselben Fehler → Cache-Lock sorgt für genau eine Meldung.
 - Exception wird zusätzlich auf `critical` geloggt → nur eine Meldung (gleicher Request, gleicher Fingerabdruck).
-- Kein Dashboard bzw. keine Liste aktiver Sperren, keine tägliche Zusammenfassung für 404.
+- Kein Dashboard bzw. keine Liste aktiver Sperren. (Tägliche Zusammenfassung für 404: ersetzt durch Host-Spec `features/alerts/404-sammelmail.md`, #4450.)
 
 ## Akzeptanzkriterien
 
@@ -23,8 +23,8 @@ Ergänzt durch [404-rauschen](404-rauschen.md) (AK5), [mail-links](mail-links.md
 - **AK2 — Unbehandelte Exception:** Gegeben eine Exception wird vom Exception-Handler gemeldet (`report()`), dann wird eine Meldung verschickt. Fingerabdruck: Exception-Klasse + Datei + Zeile (ohne Meldung).
 - **AK3 — Nicht meldepflichtige Exceptions:** Exceptions, die Laravel nicht meldet (`dontReport`, z.B. `ValidationException`, `HttpException`), lösen keine Meldung aus.
 - **AK4 — Log-Kanal:** Gegeben `Log::critical()`, `Log::alert()` oder `Log::emergency()` wird aufgerufen, dann wird eine Meldung verschickt. `Log::error()` und darunter lösen nichts aus. Ein Kontext-Schlüssel `alert_key` überschreibt den Fingerabdruck.
-- **AK5 — 404 intern:** Gegeben eine Antwort hat Status 404 und der Referer gehört zur eigenen Domain (`APP_URL`), dann wird eine Meldung mit der aufgerufenen URL und dem Referer verschickt. Fingerabdruck: URL-Pfad.
-- **AK6 — 404 extern:** Gegeben Status 404 ohne Referer oder mit fremdem Referer, dann keine Meldung.
+- **AK5 — 404 intern:** Gegeben eine Antwort hat Status 404 und der Referer gehört zur eigenen Domain (`APP_URL`), dann wird eine Meldung mit der aufgerufenen URL und dem Referer verschickt. Fingerabdruck: URL-Pfad. *Ersetzt durch Host-Spec `features/alerts/404-sammelmail.md` (#4450).*
+- **AK6 — 404 extern:** Gegeben Status 404 ohne Referer oder mit fremdem Referer, dann keine Meldung. *Ersetzt durch Host-Spec `features/alerts/404-sammelmail.md` (#4450): 404 gehen in die tägliche Sammelmail, dringende Pfade sofort.*
 - **AK7 — 403:** Gegeben Status 403 und ein angemeldeter Nutzer, dann Meldung (ohne Nutzerdaten, nur „angemeldet“). Ohne Anmeldung keine Meldung.
 
 ### Drosselung & Freigabe
