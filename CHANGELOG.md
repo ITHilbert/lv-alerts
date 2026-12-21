@@ -6,6 +6,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## Unveröffentlicht
 
+## 1.3.3 – 2026-12-21
+
 ### Behoben
 
 - Scanner-Liste der 404-Erfassung erweitert (#4448): Konfig-Sonden im Wurzelpfad (`.vite/*`, `asset-manifest.json`, `env.js`, `env.json`, `runtime-config.js`, `runtime-config.json`, `firebase-config.json`, `.well-known/openid-configuration`) lösen keine Mail mehr aus. `.env.production` deckte `.env.*` schon ab. Eigene Listen in `http_404_scanner` bleiben unberührt.
