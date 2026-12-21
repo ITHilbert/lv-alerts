@@ -1,5 +1,5 @@
 {{-- Push-Text (ntfy, Postfach): bewusst ohne URL der Anfrage und ohne Details – sie können Personenbezug haben. --}}
-{!! $alert->vorfall->titel !!}
+{!! $kennzeichen !!}{!! $alert->vorfall->titel !!}
 
 Projekt: {!! $alert->projekt !!}
 Umgebung: {!! $alert->umgebung !!}
@@ -15,5 +15,7 @@ Fehlertext: {!! $alert->vorfall->fehlertext !!}
 @if ($alert->wiederholungen > 0)
 {!! $alert->wiederholungen !!}× seit letzter Meldung
 @endif
+@if ($alert->freigabeLink !== '')
 
 Freigabe: {!! $alert->freigabeLink !!}
+@endif

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ITHilbert\Alerts;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Http\Events\RequestHandled;
@@ -20,7 +21,9 @@ use ITHilbert\Alerts\Application\Drosselung;
 use ITHilbert\Alerts\Application\FreigabeLinks;
 use ITHilbert\Alerts\Application\MeldeAlert;
 use ITHilbert\Alerts\Application\StandardAlertReporter;
+use ITHilbert\Alerts\Application\Tagessammlung404;
 use ITHilbert\Alerts\Console\ResetCommand;
+use ITHilbert\Alerts\Console\Sammelmail404Command;
 use ITHilbert\Alerts\Contracts\AlertReporter;
 use ITHilbert\Alerts\Contracts\Postfach;
 use ITHilbert\Alerts\Erfassung\ExceptionErfasser;
@@ -28,6 +31,7 @@ use ITHilbert\Alerts\Erfassung\LogErfasser;
 use ITHilbert\Alerts\Erfassung\StatusErfasser;
 use ITHilbert\Alerts\Infrastructure\AnfrageHalter;
 use ITHilbert\Alerts\Infrastructure\CacheDrosselung;
+use ITHilbert\Alerts\Infrastructure\CacheTagessammlung404;
 use ITHilbert\Alerts\Infrastructure\Datenbank\DatenbankPostfach;
 use ITHilbert\Alerts\Infrastructure\LaravelAktuelleAnfrage;
 use ITHilbert\Alerts\Infrastructure\NotificationVersand;
@@ -38,11 +42,14 @@ final class AlertsServiceProvider extends ServiceProvider
     /** Abrufe des Postfachs je Minute und IP. */
     private const POSTFACH_PRO_MINUTE = 30;
 
+    private const SAMMELMAIL_UHRZEIT = '07:00';
+
     public function register(): void
     {
         $this->fuehreConfigZusammen();
 
         $this->app->singleton(Drosselung::class, CacheDrosselung::class);
+        $this->app->singleton(Tagessammlung404::class, CacheTagessammlung404::class);
         $this->app->singleton(AlertVersand::class, NotificationVersand::class);
         $this->app->singleton(FreigabeLinks::class, SignierteFreigabeLinks::class);
         $this->app->scoped(AnfrageHalter::class);
@@ -111,11 +118,31 @@ final class AlertsServiceProvider extends ServiceProvider
         ], 'alerts-migrations');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ResetCommand::class]);
+            $this->commands([ResetCommand::class, Sammelmail404Command::class]);
         }
+
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $schedule->command(Sammelmail404Command::NAME)
+                ->dailyAt($this->sammelmailUhrzeit())
+                ->withoutOverlapping();
+        });
 
         $this->registriereRouten();
         $this->registriereEingaenge();
+    }
+
+    /** Uhrzeit HH:MM aus der Config; Ungültiges fällt mit Warnung auf den Standard zurück. */
+    private function sammelmailUhrzeit(): string
+    {
+        $uhrzeit = trim((string) config('alerts.erfassung.http_404_sammelmail.uhrzeit', self::SAMMELMAIL_UHRZEIT));
+
+        if (preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', $uhrzeit) === 1) {
+            return $uhrzeit;
+        }
+
+        $this->app['log']->warning('Alerts: Ungültige Uhrzeit für die 404-Sammelmail, verwendet '.self::SAMMELMAIL_UHRZEIT.'.');
+
+        return self::SAMMELMAIL_UHRZEIT;
     }
 
     private function registriereRouten(): void

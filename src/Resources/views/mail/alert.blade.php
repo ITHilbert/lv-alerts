@@ -20,8 +20,10 @@
     @if ($alert->wiederholungen > 0)
         <p><strong>{{ $alert->wiederholungen }}× seit letzter Meldung</strong></p>
     @endif
-    <p>
-        <a href="{{ $alert->freigabeLink }}">Meldung freigeben</a><br>
-        @include('alerts::mail.adresse', ['wert' => $alert->freigabeLink, 'verlinken' => true])
-    </p>
+    @if ($alert->freigabeLink !== '')
+        <p>
+            <a href="{{ $alert->freigabeLink }}">Meldung freigeben</a><br>
+            @include('alerts::mail.adresse', ['wert' => $alert->freigabeLink, 'verlinken' => true])
+        </p>
+    @endif
 </div>

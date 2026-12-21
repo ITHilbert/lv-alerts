@@ -38,17 +38,23 @@ trait SammelmailHilfen
         $this->nichtGefunden($pfad, 'http://localhost/start', $ip, $ua);
     }
 
+    private string $letzteBefehlAusgabe = '';
+
     /** Ruft den Befehl auf; gibt den Exit-Code zurück, Ausgabe über {@see befehlAusgabe()}. */
     protected function sammelBefehl(?string $datum = null): int
     {
         $parameter = $datum === null ? [] : ['--datum' => $datum];
 
-        return Artisan::call('alerts:404-sammelmail', $parameter);
+        $code = Artisan::call('alerts:404-sammelmail', $parameter);
+        // Artisan::output() leert den Puffer beim Lesen; einmal merken, damit mehrere Abfragen dasselbe sehen.
+        $this->letzteBefehlAusgabe = Artisan::output();
+
+        return $code;
     }
 
     protected function befehlAusgabe(): string
     {
-        return Artisan::output();
+        return $this->letzteBefehlAusgabe;
     }
 
     /** Versendet die Sammelmail des Testtags; der Befehl muss erfolgreich enden. */

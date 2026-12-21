@@ -20,6 +20,8 @@ final class AlertNotification extends Notification
 
     public const KANAL_DATENBANK = 'datenbank';
 
+    public const DRINGEND = '[DRINGEND] ';
+
     /** Kanalname → Notification-Kanal von Laravel. */
     private const KANAELE = [
         self::KANAL_MAIL => 'mail',
@@ -52,7 +54,13 @@ final class AlertNotification extends Notification
 
     public function betreff(): string
     {
-        return '['.$this->alert->projekt.'] '.$this->alert->vorfall->titel;
+        return $this->kennzeichen().'['.$this->alert->projekt.'] '.$this->alert->vorfall->titel;
+    }
+
+    /** „[DRINGEND] “ bei dringenden Meldungen, sonst leer – für Betreff, Telegram, ntfy und Postfach. */
+    public function kennzeichen(): string
+    {
+        return $this->alert->vorfall->dringend ? self::DRINGEND : '';
     }
 
     public function freigabeLink(): string
@@ -64,7 +72,7 @@ final class AlertNotification extends Notification
     {
         $nachricht = (new MailMessage)
             ->subject($this->betreff())
-            ->view('alerts::mail.alert', $this->daten());
+            ->view($this->alert->sammelbericht !== null ? 'alerts::mail.sammelmeldung' : 'alerts::mail.alert', $this->daten());
 
         $mailer = config('alerts.mail.mailer');
 
@@ -82,11 +90,12 @@ final class AlertNotification extends Notification
         return trim(view('alerts::push.alert', $this->daten())->render());
     }
 
-    /** @return array{alert: Alert, mitFehlertext: bool} */
+    /** @return array{alert: Alert, kennzeichen: string, mitFehlertext: bool} */
     private function daten(): array
     {
         return [
             'alert' => $this->alert,
+            'kennzeichen' => $this->kennzeichen(),
             'mitFehlertext' => Schalter::an(app('config'), 'alerts.'.$this->kanal.'.fehlertext', $this->kanal === self::KANAL_MAIL),
         ];
     }
