@@ -56,6 +56,7 @@ final class MeldeAlert
                 $vorfall->ort,
                 $vorfall->url,
                 $vorfall->details,
+                $vorfall->dringend,
             );
         }
 

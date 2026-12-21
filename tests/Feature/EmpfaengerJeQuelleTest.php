@@ -13,7 +13,7 @@ use ITHilbert\Alerts\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mailer\SentMessage;
 
-/** empfaenger-je-quelle: Mail-Empfänger je Quelle, Kanäle je Quelle per .env, Sammel-Standard für langsame Scanner. */
+/** empfaenger-je-quelle: Mail-Empfänger je Quelle, Kanäle je Quelle per .env (AK5 Sammel-Standard ersetzt durch 404-sammelmail AK10). */
 final class EmpfaengerJeQuelleTest extends TestCase
 {
     use LadeKonfig;
@@ -42,11 +42,18 @@ final class EmpfaengerJeQuelleTest extends TestCase
                 default => new \LogicException("Fehler {$n}"),
             }),
             'log' => Log::critical("Kritisch Nummer {$n} Bereich".chr(96 + $n)),
-            '404' => $this->get("/gibt-es-nicht-{$n}", ['Referer' => 'http://localhost/start'])->assertNotFound(),
+            // Sofort meldet ein 404 nur als dringender Pfad (404-sammelmail AK11).
+            '404' => $this->dringend404("/gibt-es-nicht-{$n}"),
             '403' => $this->actingAs((new User)->forceFill(['id' => 42, 'name' => 'Erika', 'email' => 'e@example.com']))
                 ->get('/verboten')->assertForbidden(),
             default => throw new \InvalidArgumentException($quelle),
         };
+    }
+
+    private function dringend404(string $pfad): void
+    {
+        config(['alerts.erfassung.http_404_dringend' => ['gibt-es-nicht-*']]);
+        $this->get($pfad, ['Referer' => 'http://localhost/start'])->assertNotFound();
     }
 
     private function andereQuelle(string $quelle): string
@@ -175,26 +182,6 @@ final class EmpfaengerJeQuelleTest extends TestCase
         $this->loese('404');
         $this->assertCount(2, $this->mails());
         $this->assertCount(1, $this->telegramAnfragen(), '404 geht nicht an Telegram.');
-    }
-
-    // ── AK5 ──────────────────────────────────────────────────────────────────
-
-    // AK5
-    public function test_elf_404_im_abstand_von_35_sekunden_ergeben_hoechstens_eine_einzel_und_eine_sammelmeldung(): void
-    {
-        for ($i = 1; $i <= 11; $i++) {
-            $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.57', 'HTTP_USER_AGENT' => 'LangsamerScanner/1.0'])
-                ->get("/langsam-{$i}", ['Referer' => 'http://localhost/start'])->assertNotFound();
-            $this->travel(35)->seconds();
-        }
-
-        $haeufungen = array_filter($this->mails(), fn (SentMessage $m): bool => str_contains($this->betreff($m), 'Häufung von 404 (eine Quelle)'));
-        $einzeln = array_filter($this->mails(), fn (SentMessage $m): bool => str_contains($this->betreff($m), 'Seite nicht gefunden (404)'));
-
-        $this->assertGreaterThanOrEqual(1, count($this->mails()), 'Aufbau: die 404 sind meldepflichtig.');
-        $this->assertLessThanOrEqual(1, count($einzeln));
-        $this->assertLessThanOrEqual(1, count($haeufungen));
-        $this->assertLessThanOrEqual(2, count($this->telegramAnfragen()));
     }
 
     // ── Randfälle ────────────────────────────────────────────────────────────

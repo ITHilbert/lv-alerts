@@ -1,4 +1,4 @@
-{!! $alert->vorfall->titel !!}
+{!! $kennzeichen !!}{!! $alert->vorfall->titel !!}
 
 Projekt: {!! $alert->projekt !!}
 Umgebung: {!! $alert->umgebung !!}
@@ -20,5 +20,7 @@ Fehlertext: {!! $alert->vorfall->fehlertext !!}
 @if ($alert->wiederholungen > 0)
 {!! $alert->wiederholungen !!}× seit letzter Meldung
 @endif
+@if ($alert->freigabeLink !== '')
 
 Freigabe: {!! $alert->freigabeLink !!}
+@endif

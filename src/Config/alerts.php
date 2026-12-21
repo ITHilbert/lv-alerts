@@ -178,27 +178,29 @@ return [
     | exceptions: Unbehandelte Exceptions über den Exception-Handler. Nur Fehler,
     | die Laravel ohnehin meldet – dontReport-Ausnahmen bleiben außen vor.
     | log: Log-Einträge ab Level `critical`. Darunter sind Einträge Routinerauschen.
-    | http_404: Nur bei Referer der eigenen Domain, denn das ist ein kaputter
-    | interner Link. Fremde Referer und Bots würden die Mail sonst fluten.
-    | Ebenfalls ohne Meldung: Referer-Pfad gleich dem angefragten Pfad (Groß-/
-    | Kleinschreibung, Prozent-Kodierung, abschließender /, Schema und Query-String
-    | zählen nicht) – eine Seite, die selbst 404 liefert, kann nicht auf sich verlinken.
+    | http_404: 404 erfassen. Sofort gemeldet werden nur dringende Pfade
+    | (http_404_dringend, Betreff „[DRINGEND] …“). Alle übrigen 404 – außer
+    | Scanner- und ignorierten Pfaden – sammelt das Paket je Kalendertag
+    | (app.timezone) im Cache der Drosselung (IP und User-Agent verschlüsselt) und
+    | verschickt sie einmal täglich als Sammelmail (Befehl alerts:404-sammelmail,
+    | per Scheduler; die App braucht den Cron `* * * * * php artisan schedule:run`).
+    | Oben stehen „Eigene tote Links“ (Referer der eigenen Domain, anderer Pfad),
+    | darunter „Weitere 404“. Eine Häufungs-Meldung gibt es nicht mehr.
+    | http_404_dringend: Pfad-Muster wie bei http_404_ignorieren; gehen Scanner-
+    | und Ignorierliste vor. Env: kommagetrennt, z.B. "impressum,datenschutz,agb".
+    | Leer = kein 404 ist dringend.
     | http_404_ignorieren: Pfad-Muster wie bei Request::is() (ohne führenden /,
     | * als Platzhalter, Groß-/Kleinschreibung egal), z.B. ['entwickler/*', 'manifest.json'].
-    | Env: kommagetrennt. Leer = alles wie bisher melden.
+    | Env: kommagetrennt. Diese Pfade fehlen in der Sammelmail.
     | http_404_scanner: Pfade, die automatische Scanner abklopfen (.env, WordPress,
     | GraphQL, Backups …). Eigener Schlüssel, damit eine Projekt-Liste in
     | http_404_ignorieren sie nicht verdrängt – beide Listen gelten zusammen.
     | Muster wie bei http_404_ignorieren. Eigene Liste ersetzt den Standard,
     | [] schaltet ihn ab. Bewusst ohne Umgebungsvariable.
-    | http_404_sammeln: Standard ab 1, Fenster 600 s: der erste 404 einer IP geht
-    | einzeln raus. Mehr als `ab` meldepflichtige 404 einer IP innerhalb von
-    | `fenster_sekunden` ergeben eine Sammelmeldung „Häufung von 404 (eine Quelle)“;
-    | die ersten `ab` gehen einzeln raus, alle weiteren im Fenster gar nicht.
-    | Wert ≤ 0 oder nicht numerisch = Sammeln aus. Gezählt wird im Cache der
-    | Drosselung, die IP nur gehasht; die Einträge laufen mit dem Fenster ab.
+    | http_404_sammelmail: `uhrzeit` des täglichen Versands (HH:MM, Standard 07:00),
+    | `pfade` = höchstens so viele Pfade in der Mail, der Rest als „… und n weitere“.
     | ip_kuerzen: IP in 404-/403-Meldungen gekürzt anzeigen (IPv4 letzter Block 0,
-    | IPv6 die ersten 64 Bit). Zählung und Fingerabdruck bleiben je voller IP.
+    | IPv6 die ersten 64 Bit), auch in der Sammelmail.
     | http_403: Nur bei angemeldetem Nutzer. Anonyme 403 sind meist Scanner.
     */
     'erfassung' => [
@@ -241,9 +243,13 @@ return [
             '.vite/*', 'asset-manifest.json', 'env.js', 'env.json', 'runtime-config.js', 'runtime-config.json',
             'firebase-config.json', '.well-known/openid-configuration',
         ],
-        'http_404_sammeln' => [
-            'ab' => env('ALERTS_HTTP_404_SAMMELN_AB', 1),
-            'fenster_sekunden' => env('ALERTS_HTTP_404_SAMMELN_FENSTER', 600),
+        'http_404_dringend' => array_values(array_filter(
+            array_map(static fn (string $eintrag): string => trim(ltrim(trim($eintrag), '/')), explode(',', (string) env('ALERTS_404_DRINGEND', ''))),
+            static fn (string $eintrag): bool => $eintrag !== '',
+        )),
+        'http_404_sammelmail' => [
+            'uhrzeit' => (string) env('ALERTS_404_SAMMELMAIL_UHRZEIT', '07:00'),
+            'pfade' => 100,
         ],
         'ip_kuerzen' => filter_var(env('ALERTS_IP_KUERZEN', false), FILTER_VALIDATE_BOOL),
         'http_403' => filter_var(env('ALERTS_HTTP_403', true), FILTER_VALIDATE_BOOL),

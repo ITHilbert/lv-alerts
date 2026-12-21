@@ -6,7 +6,9 @@ eigenen Server) oder Postfach in der Datenbank. Es ist für
 melden Störungen über den Port `AlertReporter`, ohne die Kanäle zu kennen.
 
 Das Package erfasst automatisch unbehandelte Exceptions, kritische Log-Einträge sowie
-404- und 403-Antworten. Wiederholungen werden pro Fehlerursache gedrosselt. Nach der
+404- und 403-Antworten. 404 kommen als **eine Sammelmail pro Tag**; sofort und mit `[DRINGEND]` im
+Betreff gehen nur Exceptions, kritische Log-Einträge und 404 auf festgelegten Pfaden (z. B. Impressum)
+raus. Wiederholungen werden pro Fehlerursache gedrosselt. Nach der
 Behebung gibt der Entwickler die Sperre per Befehl oder signiertem Link wieder frei.
 
 ## Installation
@@ -80,11 +82,11 @@ gesetzte Variable.
 | `ALERTS_ERSATZ_PFAD` | `storage/framework/alerts-drosselung` | Verzeichnis der Ersatz-Sperre, wenn der Cache-Store ausfällt. |
 | `ALERTS_EXCEPTIONS` | `true` | Unbehandelte Exceptions erfassen. |
 | `ALERTS_LOG` | `true` | Log-Einträge ab Level `critical` erfassen. |
-| `ALERTS_HTTP_404` | `true` | 404 mit internem Referer erfassen. |
+| `ALERTS_HTTP_404` | `true` | 404 erfassen (Tagessammlung und dringende Pfade). `false` = keine 404-Meldungen. |
+| `ALERTS_404_DRINGEND` | leer | Kommagetrennte Pfad-Muster, deren 404 **sofort** als `[DRINGEND]` gemeldet werden, z. B. `impressum,datenschutz,agb,widerruf`. Muster wie bei `ALERTS_HTTP_404_IGNORIEREN`; führender `/` und Leerzeichen egal. Gilt mit und ohne Referer und vor Ignorier- und Scanner-Liste. Leer = kein 404 ist dringend. In `config/alerts.php` auch als Array (`http_404_dringend`). |
+| `ALERTS_404_SAMMELMAIL_UHRZEIT` | `07:00` | Uhrzeit (`app.timezone`), zu der der Scheduler die Sammelmail des Vortags verschickt. |
 | `ALERTS_HTTP_404_IGNORIEREN` | leer | Kommagetrennte Pfad-Muster, deren 404 nicht gemeldet werden (z.B. `entwickler/*,manifest.json`). Muster wie bei `Request::is()`: ohne führenden `/`, `*` als Platzhalter, Groß-/Kleinschreibung egal. In `config/alerts.php` auch als Array. |
-| `ALERTS_HTTP_404_SAMMELN_AB` | `1` | Ab wie vielen meldepflichtigen 404 einer IP im Fenster gesammelt wird: Die ersten `ab` gehen einzeln raus, der nächste löst eine Sammelmeldung aus, alle weiteren im Fenster keine Meldung. Wert ≤ 0 oder nicht numerisch = Sammeln aus. |
-| `ALERTS_HTTP_404_SAMMELN_FENSTER` | `600` | Länge des Zählfensters in Sekunden, ab dem ersten gezählten 404 der IP. Wert ≤ 0 oder nicht numerisch = Sammeln aus. |
-| `ALERTS_IP_KUERZEN` | `false` | IP in 404- und 403-Meldungen gekürzt anzeigen: IPv4 mit letztem Block 0 (`203.0.113.57` → `203.0.113.0`), IPv6 mit den ersten 64 Bit (`2001:db8:1234:5678::`). Nicht kürzbare Werte erscheinen als „unbekannt“. Zählung und Fingerabdruck bleiben je voller IP. |
+| `ALERTS_IP_KUERZEN` | `false` | IP in 404- und 403-Meldungen gekürzt anzeigen: IPv4 mit letztem Block 0 (`203.0.113.57` → `203.0.113.0`), IPv6 mit den ersten 64 Bit (`2001:db8:1234:5678::`). Nicht kürzbare Werte erscheinen als „unbekannt“. Gilt auch für die Quellen in der Sammelmail. |
 | `ALERTS_HTTP_403` | `true` | 403 bei angemeldetem Nutzer erfassen. |
 | `ALERTS_FREIGABE_TAGE` | `7` | Gültigkeit des Freigabe-Links in Tagen. |
 
@@ -122,7 +124,8 @@ return [
     'erfassung' => [
         'http_404_ignorieren' => ['entwickler/*', 'manifest.json'], // gilt zusätzlich zu http_404_scanner
         // 'http_404_scanner' => [],        // Scanner-Standard abschalten
-        'http_404_sammeln' => ['ab' => 10], // fenster_sekunden behält den Standard 600
+        'http_404_dringend' => ['impressum', 'datenschutz'], // statt ALERTS_404_DRINGEND
+        'http_404_sammelmail' => ['pfade' => 50],           // höchstens 50 Pfade in der Sammelmail (Standard 100)
     ],
     'kanaele' => [
         '404' => ['mail'],                // 404 nur per Mail
@@ -261,16 +264,37 @@ Betreiber sie entfernt. Der Text im Postfach ist derselbe wie beim ntfy-Push (oh
 |---|---|---|---|
 | Exception (`Exception`) | Unbehandelte Exception, die Laravel meldet. `dontReport`-Exceptions (z.B. `ValidationException`, `HttpException`) bleiben außen vor. | `exception.<klasse>.<hash>` | Klassenname ohne Namespace |
 | Log (`Log`) | `Log::critical()`, `Log::alert()`, `Log::emergency()`. `error` und darunter lösen nichts aus. | In dieser Reihenfolge: gültiger `alert_key` im Kontext; Exception im Kontext (`exception`) → wie bei der Exception-Erfassung; sonst `log.<meldung-normalisiert>.<hash>` | Log-Meldung |
-| 404 (`404`) | Antwort 404 und Referer gehört zur Domain aus `APP_URL`. Ohne Referer oder mit fremdem Referer keine Meldung. Ebenfalls keine Meldung, wenn der Referer-Pfad dem angefragten Pfad entspricht (Groß-/Kleinschreibung, Prozent-Kodierung, abschließender `/`, Schema und Query-String zählen nicht) oder der Pfad einem Muster aus `alerts.erfassung.http_404_ignorieren` oder `alerts.erfassung.http_404_scanner` entspricht. Details: `Referer`, `IP`, `User-Agent`. | `404.<pfad>.<hash>` | „Seite nicht gefunden (404)“ |
-| 404-Häufung (`404`) | Mehr als `http_404_sammeln.ab` (Standard 1) meldepflichtige 404 derselben IP innerhalb von `http_404_sammeln.fenster_sekunden` (Standard 600). Genau eine Sammelmeldung je Fenster, gedrosselt wie jede Meldung. Details: `Anzahl` („<n> × 404 innerhalb von <fenster> s“), `Pfade` (höchstens 10, in Reihenfolge des Eintreffens), `IP`, `User-Agent` des auslösenden Aufrufs. | `404.haeufung.<hash>` (je IP, IP nur gehasht) | „Häufung von 404 (eine Quelle)“ |
+| 404 dringend (`404`) | Antwort 404 auf einen Pfad aus `http_404_dringend` (`ALERTS_404_DRINGEND`), mit oder ohne Referer. Sofort, Betreff mit `[DRINGEND]`. Details: `Referer`, `IP`, `User-Agent`. | `404.<pfad>.<hash>` | „Seite nicht gefunden (404)“ |
+| 404-Sammelmail (`404`) | Alle übrigen 404 eines Tages, außer Pfaden aus `http_404_ignorieren` und `http_404_scanner`. Einmal täglich per Befehl `alerts:404-sammelmail` (siehe unten). | `404.sammelmeldung.<hash>` (je Tag, ohne Drosselung) | „404-Sammelmeldung TT.MM.JJJJ: n Pfade, m Aufrufe“ |
 | 403 (`403`) | Antwort 403 und ein angemeldeter Nutzer. Anonyme 403 werden ignoriert. Ohne Sammeln und ohne Ignorierlisten. Details: `IP`, `User-Agent`. | `403.<pfad>.<hash>` | „Zugriff verweigert (403)“ |
 | Port (`Meldung`) | Aufruf von `AlertReporter::melde()` | genau der übergebene Schlüssel | `titel` aus `Meldung` |
 
 Bei 404 und 403 wird nur der Pfad für den Fingerabdruck verwendet. Der Query-String fehlt in
 allen Nachrichten. Die 403-Nachricht enthält keine Nutzerdaten (kein Name, keine ID, keine E-Mail).
 
-**Meldepflichtiger 404** heißt: Antwort 404, Referer der eigenen Domain, kein Selbstverweis und kein
-Treffer in `http_404_ignorieren` oder `http_404_scanner`. Nur diese 404 zählen für die Sammelmeldung.
+Exceptions und Log-Einträge ab `critical` tragen `[DRINGEND]` vor dem Betreff (`[DRINGEND] [<APP_NAME>] <titel>`),
+ebenso in Telegram, ntfy und Postfach. Meldungen über den Port und 403 bleiben ohne Kennzeichen.
+
+### 404-Sammelmail
+
+Seit 2.0.0 gibt es keine Einzelmail je 404 und keine Mail „Häufung von 404 (eine Quelle)“ mehr.
+Jeder 404 eines Tages (Zeitzone `app.timezone`) landet in der Tagessammlung; der Befehl
+`php artisan alerts:404-sammelmail` verschickt die Sammlung des Vortags als **eine** Meldung und leert
+sie danach (`--datum=JJJJ-MM-TT` für einen bestimmten Tag; ohne 404 wird nichts verschickt).
+
+- **Zeitplan:** Das Package trägt den Befehl selbst in den Scheduler ein (täglich um
+  `ALERTS_404_SAMMELMAIL_UHRZEIT`, Standard 07:00, `withoutOverlapping`). Die App braucht nur den
+  üblichen Cron: `* * * * * cd /pfad/zur/app && php artisan schedule:run >> /dev/null 2>&1`.
+  **Ohne diesen Cron kommt keine Sammelmail.** Prüfen: `php artisan schedule:list`.
+- **Inhalt:** Oben „Eigene tote Links“ (404 mit Referer der eigenen Domain auf einen anderen Pfad),
+  darunter „Weitere 404“ (ohne Referer, fremder Referer, Selbstverweis); je Abschnitt nach Anzahl,
+  dann alphabetisch. Je Pfad: Anzahl, bis zu 3 Referer, bis zu 3 Quellen („IP · User-Agent“).
+  Höchstens `http_404_sammelmail.pfade` (Standard 100) Pfade, darunter „… und n weitere Pfade (m Aufrufe)“.
+  Telegram, ntfy und Postfach bekommen nur die Kopfzeile.
+- **Speicher:** Cache-Store der Drosselung, ein Eintrag je Tag, läuft 3 Tage nach dem Tag ab; höchstens
+  1000 Pfade je Tag, darüber werden nur Aufrufe gezählt. IP und User-Agent liegen dort nur verschlüsselt
+  (`APP_KEY`). Fällt der Cache beim Sammeln aus, bleibt die Anfrage unberührt (Warnung im Log).
+- **Kanäle und Empfänger** wie bei der Quelle `404` (`ALERTS_KANAELE_404`, `ALERTS_MAIL_TO_404`).
 
 **Scanner-Liste (`http_404_scanner`):** Automatische Scans setzen den Referer oft selbst auf die
 eigene Domain und umgehen so den Referer-Filter. Der Paket-Standard enthält deshalb Muster für
@@ -292,13 +316,12 @@ gilt als `.env`). Gewöhnliche Seitenpfade wie `/wp-tipps` oder `/kontakt` triff
 Mail werden beide escaped ausgegeben.
 
 - **Hinter einem Proxy oder Load-Balancer** liefert `Request::ip()` ohne `TrustProxies` die
-  Adresse des Proxys. Dann landen alle Aufrufe in derselben Zählung und es kommt schnell zur
-  Sammelmeldung. Proxy in `bootstrap/app.php` per `$middleware->trustProxies(at: …)` eintragen.
+  Adresse des Proxys. Dann steht in der Sammelmail nur diese eine Quelle. Proxy in `bootstrap/app.php` per `$middleware->trustProxies(at: …)` eintragen.
 - **Datenschutz (DSGVO):** Die IP ist ein personenbezogenes Datum. Grundlage ist das berechtigte
   Interesse an der IT-Sicherheit (Art. 6 Abs. 1 lit. f DSGVO): Die IP hilft, Scans und Angriffe
   zu erkennen und vor PHP zu sperren (fail2ban, CrowdSec). Sie steht nur in der Meldung und wird
-  nicht gespeichert – die Fensterzählung legt im Cache nur einen Hash ab, der mit dem Fenster
-  abläuft, keine Datenbank, keine Datei. Telegram ist ein Drittanbieter außerhalb der EU; wer das
+  nur verschlüsselt bis zum Versand der Sammelmail im Cache gehalten (Ablauf spätestens 3 Tage nach
+  dem Tag), keine Datenbank, keine eigene Datei. Telegram ist ein Drittanbieter außerhalb der EU; wer das
   nicht will, schickt 404/403 nur per Mail (`alerts.kanaele`) oder kürzt die IP mit
   `ALERTS_IP_KUERZEN=true`.
 
@@ -315,13 +338,10 @@ Mail werden beide escaped ausgegeben.
   und erzeugen je eigene Meldungen. Für wiederkehrende Fehler mit solchen Werten `alert_key` setzen.
 - **Ungültiger `alert_key`:** Entspricht der Schlüssel nicht dem Format (siehe unten), wird eine Warnung
   geloggt und der Fingerabdruck wie ohne Schlüssel abgeleitet.
-- **404 je Pfad:** Jede betroffene URL hat einen eigenen Fingerabdruck. Viele tote URLs mit
-  unterschiedlichen IDs erzeugen viele Meldungen – kommen sie von einer IP schnell hintereinander,
-  fasst die Sammelmeldung sie zusammen (die ersten `ab` gehen trotzdem einzeln raus, weil der
-  Versand synchron ist). Viele tote Links, die verschiedene Besucher langsam aufrufen, bleiben
-  einzelne Meldungen.
-- **Cache-Ausfall bei der Fensterzählung:** Dann wird jeder 404 einzeln gemeldet wie ohne Sammeln,
-  und eine Warnung geht ins Log.
+- **Dringender 404 je Pfad:** Jeder dringende Pfad hat einen eigenen Fingerabdruck und wird wie jede
+  Meldung gedrosselt (Sperre, Freigabe-Link).
+- **Cache-Ausfall beim Sammeln:** Der 404 fehlt in der Sammelmail, eine Warnung geht ins Log. Scheitert
+  der Versand der Sammelmail in allen Kanälen, ist die Sammlung des Tages trotzdem geleert.
 
 ## Nutzung aus anderen Packages
 
@@ -402,8 +422,7 @@ angelegt. `alerts:reset` hebt auch Sperren der Ersatz-Sperre auf.
 
 **Fallstrick:** Ist auch die Ersatz-Sperre nicht beschreibbar, wird die Meldung ohne Sperre
 verschickt und auf `warning` geloggt. Eine Meldung geht nie verloren, eine Flut ist dann aber
-möglich. Die Fensterzählung je Quelle (z.B. 404-Häufung) hat keinen Ersatz: Bei Cache-Ausfall
-wird jeder Eintrag einzeln gemeldet. Kommt der Cache zurück, solange die Ersatz-Sperre noch
+möglich. Die 404-Tagessammlung hat keinen Ersatz (siehe „404-Sammelmail“). Kommt der Cache zurück, solange die Ersatz-Sperre noch
 läuft, kann eine weitere Meldung durchgehen.
 
 ### Freigabe per Befehl

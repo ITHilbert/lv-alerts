@@ -40,6 +40,7 @@ final class LogErfasser
             quelle: AlertQuelle::Log,
             titel: mb_strimwidth($nachricht, 0, 200, '…'),
             url: $this->anfrage->url(),
+            dringend: true,
         ));
     }
 

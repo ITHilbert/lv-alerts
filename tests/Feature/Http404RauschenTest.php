@@ -6,24 +6,38 @@ namespace ITHilbert\Alerts\Tests\Feature;
 
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Env;
+use ITHilbert\Alerts\Tests\SammelmailHilfen;
 use ITHilbert\Alerts\Tests\TestCase;
 
-/** 404-Rauschen: Referer gleich angefragter URL (AK1, AK2), ignorierte Pfade (AK3, AK4), Konfiguration (AK5). */
+/**
+ * 404-Rauschen: Referer gleich angefragter URL (AK1, AK2), ignorierte Pfade (AK3, AK4), Konfiguration (AK5).
+ *
+ * Seit 404-sammelmail (#4450) gibt es keine Einzelmeldung je 404 mehr: Ein Selbstverweis steht in der
+ * Sammelmail unter „Weitere 404“ statt unter „Eigene tote Links“; ignorierte Pfade fehlen dort ganz.
+ */
 final class Http404RauschenTest extends TestCase
 {
+    use SammelmailHilfen;
+
     private const ENV = 'ALERTS_HTTP_404_IGNORIEREN';
 
     /**
-     * Zeigt zuerst, dass die Anfrage mit gleichem Pfad im Referer nicht gemeldet wird,
-     * dann (Gegenprobe) dass dieselbe Anfrage mit anderem Referer-Pfad gemeldet wird.
+     * Die Anfrage mit gleichem Pfad im Referer zählt nicht als eigener toter Link, steht also nur unter
+     * „Weitere 404“; Gegenprobe: ein anderer Pfad mit anderem Referer-Pfad steht unter „Eigene tote Links“.
+     * $kennwort steckt im angefragten Pfad (gleich, ob die Mail ihn kodiert oder dekodiert zeigt).
      */
-    private function pruefeGleichheit(string $angefragt, string $referer): void
+    private function pruefeGleichheit(string $angefragt, string $referer, string $kennwort): void
     {
         $this->get($angefragt, ['Referer' => $referer])->assertNotFound();
+        $this->get('/kontrolle', ['Referer' => 'http://localhost/ganz-andere-seite'])->assertNotFound();
         $this->assertKeineMeldung();
 
-        $this->get($angefragt, ['Referer' => 'http://localhost/ganz-andere-seite'])->assertNotFound();
-        $this->assertEineMeldung();
+        $this->sammelmailVersenden();
+
+        $eigene = $this->abschnittEigene();
+        $this->assertPfadEinmal($eigene, '/kontrolle', 'unter „Eigene tote Links“');
+        $this->assertStringNotContainsString($kennwort, mb_strtolower($eigene), 'Selbstverweis ist kein eigener toter Link.');
+        $this->assertStringContainsString($kennwort, mb_strtolower($this->abschnittWeitere()));
     }
 
     /** @param list<string> $muster */
@@ -32,10 +46,21 @@ final class Http404RauschenTest extends TestCase
         config(['alerts.erfassung.http_404_ignorieren' => $muster]);
 
         $this->get($angefragt, ['Referer' => 'http://localhost/start'])->assertNotFound();
+        $this->get($gegenprobePfad, ['Referer' => 'http://localhost/start'])->assertNotFound();
         $this->assertKeineMeldung();
 
-        $this->get($gegenprobePfad, ['Referer' => 'http://localhost/start'])->assertNotFound();
-        $this->assertEineMeldung();
+        $this->sammelmailVersenden();
+
+        $text = $this->sammelText();
+        $this->assertPfadEinmal($text, $gegenprobePfad);
+        $this->assertPfadFehlt($text, $angefragt);
+    }
+
+    private function assertEigenerToterLink(string $pfad): void
+    {
+        $this->assertKeineMeldung();
+        $this->sammelmailVersenden();
+        $this->assertPfadEinmal($this->abschnittEigene(), $pfad, 'unter „Eigene tote Links“');
     }
 
     /** @return array<mixed> */
@@ -57,67 +82,67 @@ final class Http404RauschenTest extends TestCase
     // AK1
     public function test_referer_mit_identischem_pfad_wird_nicht_gemeldet(): void
     {
-        $this->pruefeGleichheit('/gibt-es-nicht', 'http://localhost/gibt-es-nicht');
+        $this->pruefeGleichheit('/gibt-es-nicht', 'http://localhost/gibt-es-nicht', 'gibt-es-nicht');
     }
 
     // AK1
     public function test_referer_pfad_nur_in_grossschreibung_anders_wird_nicht_gemeldet(): void
     {
-        $this->pruefeGleichheit('/access/access-programmierer-brakel', 'http://localhost/access/Access-Programmierer-Brakel');
+        $this->pruefeGleichheit('/access/access-programmierer-brakel', 'http://localhost/access/Access-Programmierer-Brakel', 'programmierer-brakel');
     }
 
     // AK1
     public function test_angefragter_pfad_nur_in_grossschreibung_anders_wird_nicht_gemeldet(): void
     {
-        $this->pruefeGleichheit('/Access/Access-Programmierer-Brakel', 'http://localhost/access/access-programmierer-brakel');
+        $this->pruefeGleichheit('/Access/Access-Programmierer-Brakel', 'http://localhost/access/access-programmierer-brakel', 'programmierer-brakel');
     }
 
     // AK1
     public function test_prozent_kodierung_im_referer_gilt_als_gleich(): void
     {
-        $this->pruefeGleichheit('/strasse-ß', 'http://localhost/strasse-%C3%9F');
+        $this->pruefeGleichheit('/strasse-ß', 'http://localhost/strasse-%C3%9F', 'strasse');
     }
 
     // AK1
     public function test_prozent_kodierung_im_angefragten_pfad_gilt_als_gleich(): void
     {
-        $this->pruefeGleichheit('/strasse-%C3%9F', 'http://localhost/strasse-ß');
+        $this->pruefeGleichheit('/strasse-%C3%9F', 'http://localhost/strasse-ß', 'strasse');
     }
 
     // AK1
     public function test_prozent_kodierung_in_kleinen_hexziffern_gilt_als_gleich(): void
     {
-        $this->pruefeGleichheit('/strasse-%C3%9F', 'http://localhost/strasse-%c3%9f');
+        $this->pruefeGleichheit('/strasse-%C3%9F', 'http://localhost/strasse-%c3%9f', 'strasse');
     }
 
     // AK1
     public function test_abschliessender_schraegstrich_im_referer_gilt_als_gleich(): void
     {
-        $this->pruefeGleichheit('/gibt-es-nicht', 'http://localhost/gibt-es-nicht/');
+        $this->pruefeGleichheit('/gibt-es-nicht', 'http://localhost/gibt-es-nicht/', 'gibt-es-nicht');
     }
 
     // AK1
     public function test_abschliessender_schraegstrich_im_angefragten_pfad_gilt_als_gleich(): void
     {
-        $this->pruefeGleichheit('/gibt-es-nicht/', 'http://localhost/gibt-es-nicht');
+        $this->pruefeGleichheit('/gibt-es-nicht/', 'http://localhost/gibt-es-nicht', 'gibt-es-nicht');
     }
 
     // AK1
     public function test_anderes_schema_im_referer_gilt_als_gleich(): void
     {
-        $this->pruefeGleichheit('/gibt-es-nicht', 'https://localhost/gibt-es-nicht');
+        $this->pruefeGleichheit('/gibt-es-nicht', 'https://localhost/gibt-es-nicht', 'gibt-es-nicht');
     }
 
     // AK1
     public function test_anderer_query_string_gilt_als_gleich(): void
     {
-        $this->pruefeGleichheit('/gibt-es-nicht?a=1', 'http://localhost/gibt-es-nicht?b=2');
+        $this->pruefeGleichheit('/gibt-es-nicht?a=1', 'http://localhost/gibt-es-nicht?b=2', 'gibt-es-nicht');
     }
 
     // AK1
     public function test_query_string_nur_im_referer_gilt_als_gleich(): void
     {
-        $this->pruefeGleichheit('/gibt-es-nicht', 'http://localhost/gibt-es-nicht?q=suche');
+        $this->pruefeGleichheit('/gibt-es-nicht', 'http://localhost/gibt-es-nicht?q=suche', 'gibt-es-nicht');
     }
 
     // ── AK2 ──────────────────────────────────────────────────────────────────
@@ -127,25 +152,24 @@ final class Http404RauschenTest extends TestCase
     {
         $this->get('/gibt-es-nicht', ['Referer' => 'http://localhost/start'])->assertNotFound();
 
-        $this->assertEineMeldung();
-        $mail = $this->mailText($this->mail());
-        $this->assertStringContainsString('Quelle: 404', $mail);
-        $this->assertStringContainsString('/gibt-es-nicht', $mail);
-        $this->assertStringContainsString('/start', $mail);
+        $this->assertEigenerToterLink('/gibt-es-nicht');
+        $this->assertStringContainsString('http://localhost/start', $this->abschnittEigene());
     }
 
     // AK2
     public function test_pfad_der_nur_als_praefix_gleicht_wird_gemeldet(): void
     {
         $this->get('/gibt-es-nicht', ['Referer' => 'http://localhost/gibt-es-nicht-doch'])->assertNotFound();
-        $this->assertEineMeldung();
+
+        $this->assertEigenerToterLink('/gibt-es-nicht');
     }
 
     // AK2
     public function test_referer_startseite_bei_tiefem_pfad_wird_gemeldet(): void
     {
         $this->get('/gibt-es-nicht', ['Referer' => 'http://localhost/'])->assertNotFound();
-        $this->assertEineMeldung();
+
+        $this->assertEigenerToterLink('/gibt-es-nicht');
     }
 
     // ── AK3 ──────────────────────────────────────────────────────────────────
@@ -187,37 +211,48 @@ final class Http404RauschenTest extends TestCase
 
         $this->get('/ganz/woanders', ['Referer' => 'http://localhost/start'])->assertNotFound();
         $this->get('/irgendwas', ['Referer' => 'http://localhost/start'])->assertNotFound();
+
+        config(['alerts.erfassung.http_404_ignorieren' => []]); // Gegenprobe: ohne Muster wird gesammelt
+        $this->get('/gegenprobe', ['Referer' => 'http://localhost/start'])->assertNotFound();
         $this->assertKeineMeldung();
 
-        config(['alerts.erfassung.http_404_ignorieren' => []]); // Gegenprobe: ohne Muster wird gemeldet
-        $this->get('/irgendwas', ['Referer' => 'http://localhost/start'])->assertNotFound();
-        $this->assertEineMeldung();
+        $this->sammelmailVersenden();
+        $text = $this->sammelText();
+        $this->assertPfadEinmal($text, '/gegenprobe');
+        $this->assertPfadFehlt($text, '/ganz/woanders');
+        $this->assertPfadFehlt($text, '/irgendwas');
     }
 
-    // Randfall: 404 ohne Referer, unabhängig von den Mustern
-    public function test_404_ohne_referer_bleibt_ohne_meldung_trotz_muster(): void
+    // Randfall: 404 ohne Referer – Muster gelten, sonst „Weitere 404“ (404-sammelmail AK3/AK4)
+    public function test_404_ohne_referer_steht_unter_weitere_404_ausser_bei_passendem_muster(): void
     {
         config(['alerts.erfassung.http_404_ignorieren' => ['entwickler/*']]);
 
         $this->get('/andere/seite', ['Referer' => 'http://localhost/start'])->assertNotFound();
-        $this->assertEineMeldung(); // Gegenprobe: Aufbau meldet
-
         $this->get('/entwickler/neu')->assertNotFound();
         $this->get('/nochmal/andere/seite')->assertNotFound();
-        $this->assertCount(1, $this->mails());
+        $this->assertKeineMeldung();
+
+        $this->sammelmailVersenden();
+        $this->assertPfadEinmal($this->abschnittEigene(), '/andere/seite', 'unter „Eigene tote Links“');
+        $this->assertPfadEinmal($this->abschnittWeitere(), '/nochmal/andere/seite', 'unter „Weitere 404“');
+        $this->assertPfadFehlt($this->sammelText(), '/entwickler/neu');
     }
 
-    // Randfall: 404 mit fremdem Referer, unabhängig von den Mustern
-    public function test_404_mit_fremdem_referer_bleibt_ohne_meldung_trotz_muster(): void
+    // Randfall: 404 mit fremdem Referer – Muster gelten, sonst „Weitere 404“ (404-sammelmail AK3/AK4)
+    public function test_404_mit_fremdem_referer_steht_unter_weitere_404_ausser_bei_passendem_muster(): void
     {
         config(['alerts.erfassung.http_404_ignorieren' => ['entwickler/*']]);
 
         $this->get('/andere/seite', ['Referer' => 'http://localhost/start'])->assertNotFound();
-        $this->assertEineMeldung(); // Gegenprobe
-
         $this->get('/nicht/gelistet', ['Referer' => 'https://www.google.com/search'])->assertNotFound();
         $this->get('/entwickler/neu', ['Referer' => 'https://www.google.com/search'])->assertNotFound();
-        $this->assertCount(1, $this->mails());
+        $this->assertKeineMeldung();
+
+        $this->sammelmailVersenden();
+        $this->assertPfadEinmal($this->abschnittEigene(), '/andere/seite', 'unter „Eigene tote Links“');
+        $this->assertPfadEinmal($this->abschnittWeitere(), '/nicht/gelistet', 'unter „Weitere 404“');
+        $this->assertPfadFehlt($this->sammelText(), '/entwickler/neu');
     }
 
     // ── AK4 ──────────────────────────────────────────────────────────────────
@@ -229,34 +264,19 @@ final class Http404RauschenTest extends TestCase
 
         $this->get('/andere/seite', ['Referer' => 'http://localhost/start'])->assertNotFound();
 
-        $this->assertEineMeldung();
-        $mail = $this->mailText($this->mail());
-        $this->assertStringContainsString('Quelle: 404', $mail);
-        $this->assertStringContainsString('/andere/seite', $mail);
+        $this->assertEigenerToterLink('/andere/seite');
     }
 
     // AK4
     public function test_festes_muster_passt_nicht_auf_pfad_darunter(): void
     {
-        config(['alerts.erfassung.http_404_ignorieren' => ['manifest.json']]);
-
-        $this->get('/manifest.json', ['Referer' => 'http://localhost/start'])->assertNotFound();
-        $this->assertKeineMeldung(); // Gegenprobe: das Muster greift
-
-        $this->get('/manifest.json/mehr', ['Referer' => 'http://localhost/start'])->assertNotFound();
-        $this->assertEineMeldung();
+        $this->pruefeIgnoriert(['manifest.json'], '/manifest.json', '/manifest.json/mehr');
     }
 
     // AK4
     public function test_platzhalter_muster_passt_nicht_auf_anderes_praefix(): void
     {
-        config(['alerts.erfassung.http_404_ignorieren' => ['entwickler/*']]);
-
-        $this->get('/entwickler/x', ['Referer' => 'http://localhost/start'])->assertNotFound();
-        $this->assertKeineMeldung(); // Gegenprobe
-
-        $this->get('/neu/entwickler/x', ['Referer' => 'http://localhost/start'])->assertNotFound();
-        $this->assertEineMeldung();
+        $this->pruefeIgnoriert(['entwickler/*'], '/entwickler/x', '/neu/entwickler/x');
     }
 
     // AK4 / AK5 (Standard leer = Verhalten unverändert)
@@ -266,7 +286,7 @@ final class Http404RauschenTest extends TestCase
 
         $this->get('/entwickler/alt', ['Referer' => 'http://localhost/start'])->assertNotFound();
 
-        $this->assertEineMeldung();
+        $this->assertEigenerToterLink('/entwickler/alt');
     }
 
     // ── 403 unberührt ────────────────────────────────────────────────────────
@@ -363,13 +383,6 @@ final class Http404RauschenTest extends TestCase
     // AK5
     public function test_array_in_veroeffentlichter_config_wirkt(): void
     {
-        config(['alerts.erfassung.http_404_ignorieren' => ['entwickler/*']]);
-
-        $this->get('/entwickler/x', ['Referer' => 'http://localhost/start'])->assertNotFound();
-        $this->assertKeineMeldung();
-
-        config(['alerts.erfassung.http_404_ignorieren' => []]); // Gegenprobe: ohne Muster wird gemeldet
-        $this->get('/entwickler/x', ['Referer' => 'http://localhost/start'])->assertNotFound();
-        $this->assertEineMeldung();
+        $this->pruefeIgnoriert(['entwickler/*'], '/entwickler/x');
     }
 }

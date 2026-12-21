@@ -62,6 +62,7 @@ final class MailLinksTest extends TestCase
     // AK1
     public function test_url_der_meldung_ist_ein_link_mit_der_url_als_text(): void
     {
+        config(['alerts.erfassung.http_404_dringend' => ['gibt-es-nicht']]); // sofortige 404-Meldung (404-sammelmail AK11)
         $this->get('/gibt-es-nicht', ['Referer' => 'http://localhost/start'])->assertNotFound();
 
         $this->assertLink('http://localhost/gibt-es-nicht');
@@ -86,6 +87,7 @@ final class MailLinksTest extends TestCase
     // AK2
     public function test_interner_referer_eines_404_ist_ein_link(): void
     {
+        config(['alerts.erfassung.http_404_dringend' => ['gibt-es-nicht']]); // sofortige 404-Meldung (404-sammelmail AK11)
         $this->get('/gibt-es-nicht', ['Referer' => 'http://localhost/start'])->assertNotFound();
 
         $this->assertLink('http://localhost/start');

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace ITHilbert\Alerts\Domain;
 
-/** Erfasste Störung, unabhängig von der Quelle. */
+/** Erfasste Störung, unabhängig von der Quelle. Dringend = sofort und mit „[DRINGEND]“ in allen Kanälen. */
 final readonly class Vorfall
 {
     /** @param array<string, scalar|null> $details */
@@ -16,5 +16,6 @@ final readonly class Vorfall
         public ?string $ort = null,
         public ?string $url = null,
         public array $details = [],
+        public bool $dringend = false,
     ) {}
 }

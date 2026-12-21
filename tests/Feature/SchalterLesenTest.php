@@ -109,7 +109,8 @@ final class SchalterLesenTest extends TestCase
         match ($quelle) {
             'log' => Log::critical("Import {$n} abgebrochen!x{$n}", ['alert_key' => "log.{$n}"]),
             'exception' => $this->meldeException($this->ausnahme()),
-            '404' => $this->get("/gibt-es-nicht-{$n}", ['Referer' => 'http://localhost/start']),
+            // Sofort meldet ein 404 nur als dringender Pfad (404-sammelmail AK11).
+            '404' => $this->withConfig404Dringend()->get("/gibt-es-nicht-{$n}", ['Referer' => 'http://localhost/start']),
             '403' => $this->actingAs($this->nutzer())->get('/verboten'),
             'port' => $this->app->make(AlertReporter::class)->melde(new Meldung(schluessel: "port.{$n}", titel: 'Testmeldung')),
         };
@@ -433,5 +434,13 @@ final class SchalterLesenTest extends TestCase
         $this->setze($schluessel, false);
 
         $this->assertSame(0, $this->wirkung($schluessel));
+    }
+
+    /** Macht `/gibt-es-nicht-*` zum dringenden Pfad (404-sammelmail AK11), damit der 404 sofort meldet. */
+    private function withConfig404Dringend(): static
+    {
+        config(['alerts.erfassung.http_404_dringend' => ['gibt-es-nicht-*']]);
+
+        return $this;
     }
 }

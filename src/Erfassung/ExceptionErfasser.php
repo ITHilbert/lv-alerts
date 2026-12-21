@@ -36,6 +36,7 @@ final class ExceptionErfasser
             fehlertext: $meldung !== '' ? $meldung : null,
             ort: str_replace(base_path().DIRECTORY_SEPARATOR, '', $e->getFile()).':'.$e->getLine(),
             url: $this->anfrage->url(),
+            dringend: true,
         ));
     }
 }

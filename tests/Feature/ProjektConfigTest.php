@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ITHilbert\Alerts\Tests\Feature;
 
 use Illuminate\Foundation\Application;
+use ITHilbert\Alerts\Tests\SammelmailHilfen;
 use ITHilbert\Alerts\Tests\TestCase;
 use Orchestra\Testbench\Attributes\DefineEnvironment;
 
@@ -16,6 +17,8 @@ use Orchestra\Testbench\Attributes\DefineEnvironment;
  */
 final class ProjektConfigTest extends TestCase
 {
+    use SammelmailHilfen;
+
     /** Vergleicht `alerts.drosselung` mit dem Paket-Standard, daher kein eigener Ersatzpfad. */
     protected bool $ersatzPfadIsolieren = false;
 
@@ -89,11 +92,15 @@ final class ProjektConfigTest extends TestCase
     #[DefineEnvironment('projektNur404Muster')]
     public function test_teil_config_wirkt_und_laesst_404_erfassung_aktiv(): void
     {
+        // Seit 404-sammelmail (#4450): Muster und Erfassung zeigen sich in der täglichen Sammelmail.
         $this->get('/entwickler/x', ['Referer' => 'http://localhost/start'])->assertNotFound();
+        $this->get('/anderswo', ['Referer' => 'http://localhost/start'])->assertNotFound();
         $this->assertKeineMeldung();
 
-        $this->get('/anderswo', ['Referer' => 'http://localhost/start'])->assertNotFound();
-        $this->assertEineMeldung();
+        $this->sammelmailVersenden();
+        $text = $this->sammelText();
+        $this->assertPfadEinmal($text, '/anderswo');
+        $this->assertPfadFehlt($text, '/entwickler/x');
     }
 
     // AK1 – erfassung.exceptions bleibt aktiv
