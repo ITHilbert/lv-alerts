@@ -6,6 +6,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## Unveröffentlicht
 
+## 2.0.1 – 2026-12-21
+
+### Behoben
+
+- 404-Sammelmail (#4451): Der Befehl entnimmt die Tagessammlung unter derselben Sperre wie das Sammeln (Lesen und Leeren in einem Schritt). Ein 404, der während des Versands eintrifft, geht nicht mehr verloren, sondern kommt mit der nächsten Sammelmail. Port `Tagessammlung404`: `leere()` ersetzt durch `entnimm()`.
+
 ## 2.0.0 – 2026-12-21
 
 ### Geändert (Standardverhalten aller Apps, #4450)

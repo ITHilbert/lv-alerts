@@ -62,7 +62,30 @@ final class CacheTagessammlung404 implements Tagessammlung404
 
     public function lies(CarbonImmutable $tag): Tagesstand404
     {
-        $stand = $this->sicher(fn (): array => $this->roh($this->cache(), $this->schluessel($tag)));
+        return $this->tagesstand($this->sicher(fn (): array => $this->roh($this->cache(), $this->schluessel($tag))));
+    }
+
+    public function entnimm(CarbonImmutable $tag): Tagesstand404
+    {
+        $stand = $this->sicher(function () use ($tag): array {
+            $cache = $this->cache();
+            $schluessel = $this->schluessel($tag);
+
+            // Dieselbe Sperre wie merke(): Lesen und Leeren in einem Schritt, kein 404 geht dazwischen verloren.
+            return CacheSperre::exklusiv($cache, $schluessel.'-sperre', function () use ($cache, $schluessel): array {
+                $stand = $this->roh($cache, $schluessel);
+                $cache->forget($schluessel);
+
+                return $stand;
+            });
+        });
+
+        return $this->tagesstand($stand);
+    }
+
+    /** @param array{ohne_pfad: int, pfade: array<string, array{n: int, eigen: bool, referer: list<string|null>, quellen: list<string>}>} $stand */
+    private function tagesstand(array $stand): Tagesstand404
+    {
         $pfade = [];
 
         foreach ($stand['pfade'] as $pfad => $eintrag) {
@@ -76,11 +99,6 @@ final class CacheTagessammlung404 implements Tagessammlung404
         }
 
         return new Tagesstand404($pfade, $stand['ohne_pfad']);
-    }
-
-    public function leere(CarbonImmutable $tag): void
-    {
-        $this->sicher(fn (): bool => $this->cache()->forget($this->schluessel($tag)));
     }
 
     /**

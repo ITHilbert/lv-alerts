@@ -18,6 +18,10 @@ interface Tagessammlung404
     /** @throws TagessammlungNichtVerfuegbar */
     public function lies(CarbonImmutable $tag): Tagesstand404;
 
-    /** @throws TagessammlungNichtVerfuegbar */
-    public function leere(CarbonImmutable $tag): void;
+    /**
+     * Liest und leert die Sammlung des Tages in einem Schritt (unter derselben Sperre wie merke()).
+     *
+     * @throws TagessammlungNichtVerfuegbar
+     */
+    public function entnimm(CarbonImmutable $tag): Tagesstand404;
 }
