@@ -9,7 +9,6 @@ use Illuminate\Contracts\Config\Repository;
 use ITHilbert\Alerts\Domain\Alert;
 use ITHilbert\Alerts\Domain\Vorfall;
 use ITHilbert\Alerts\Exceptions\VersandGescheitert;
-use Psr\Log\LoggerInterface;
 
 /** Nimmt einen Vorfall sofort auf; Sperre, Aufbau und Versand laufen in einer Web-Anfrage erst nach der Antwort. */
 final class MeldeAlert
@@ -24,7 +23,7 @@ final class MeldeAlert
         private readonly Aufschub $aufschub,
         private readonly Versandschutz $schutz,
         private readonly VersendeNachversand $nachversand,
-        private readonly LoggerInterface $logger,
+        private readonly Protokoll $logger,
     ) {}
 
     public function ausfuehren(Vorfall $vorfall): void
@@ -59,8 +58,12 @@ final class MeldeAlert
     {
         try {
             $this->versand->sende($alert);
-        } catch (VersandGescheitert) {
-            // Jeder Kanalfehler steht schon im Log; eine Meldung darf die Anfrage nie stören.
+        } catch (\Throwable $e) {
+            // Bei VersandGescheitert steht jeder Kanalfehler schon im Log.
+            if (! $e instanceof VersandGescheitert) {
+                $this->logger->warning('Alerts: Meldung konnte nicht verschickt werden ('.$e::class.').');
+            }
+
             $this->nachversand->legeAb($alert);
 
             return;

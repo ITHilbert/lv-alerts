@@ -7,7 +7,7 @@ namespace ITHilbert\Alerts\Infrastructure;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Foundation\Application;
 use ITHilbert\Alerts\Application\Aufschub;
-use Psr\Log\LoggerInterface;
+use ITHilbert\Alerts\Application\Protokoll;
 
 /**
  * Merkt Arbeit in der Web-Anfrage vor und arbeitet sie beim Abschluss durch Laravel ab (die Antwort ist dann gesendet).
@@ -20,6 +20,21 @@ final class NachAntwort implements Aufschub
     private array $vorgemerkt = [];
 
     private bool $netzGespannt = false;
+
+    private bool $prozessEndet = false;
+
+    public function __construct(private readonly Protokoll $logger) {}
+
+    /**
+     * Letztes Netz: Bricht ein Versand am Prozessende mit `exit` ab, ruft PHP keine Shutdown-Funktion mehr, Destruktoren schon.
+     * Vorher nichts tun, sonst verschickt eine weggeräumte App (Tests) ihre Reste.
+     */
+    public function __destruct()
+    {
+        if ($this->prozessEndet) {
+            $this->arbeiteAb();
+        }
+    }
 
     public function nachAntwort(\Closure $arbeit): void
     {
@@ -38,10 +53,11 @@ final class NachAntwort implements Aufschub
         $this->spanneNetz();
     }
 
-    /** Der AnfrageHalter erkennt Web-Anfragen, die in der Konsole laufen (HTTP-Tests). */
+    /** In der Konsole zählt eine laufende Anfrage nur in Tests: Befehle und Worker bearbeiten Anfragen auch intern, dort wartet niemand. */
     private function inWebAnfrage(Application $app): bool
     {
-        return ! $app->runningInConsole() || $app->make(AnfrageHalter::class)->anfrage() !== null;
+        return ! $app->runningInConsole()
+            || ($app->runningUnitTests() && $app->make(AnfrageHalter::class)->anfrage() !== null);
     }
 
     private function spanneNetz(): void
@@ -60,6 +76,7 @@ final class NachAntwort implements Aufschub
 
     private function beimProzessende(): void
     {
+        $this->prozessEndet = true;
         $this->netzGespannt = false; // spätere Shutdown-Funktionen können noch melden
 
         if ($this->vorgemerkt === []) {
@@ -82,19 +99,8 @@ final class NachAntwort implements Aufschub
             try {
                 $arbeit();
             } catch (\Throwable $e) {
-                $this->protokolliere($e);
+                $this->logger->warning('Alerts: Arbeit nach der Antwort gescheitert ('.$e::class.').');
             }
-        }
-    }
-
-    private function protokolliere(\Throwable $e): void
-    {
-        $text = 'Alerts: Arbeit nach der Antwort gescheitert ('.$e::class.').';
-
-        try {
-            Container::getInstance()->make(LoggerInterface::class)->warning($text);
-        } catch (\Throwable) {
-            error_log($text); // Log selbst gestört; die übrige Arbeit läuft weiter
         }
     }
 }

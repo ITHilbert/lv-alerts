@@ -85,8 +85,8 @@ return [
     | daher ist der Fehlertext standardmäßig AUS (Privacy by Default). Wer ihn
     | aktiviert, übernimmt diese Verantwortung bewusst.
     |
-    | timeout: Der Versand ist synchron. Die Seite darf wegen eines hängenden
-    | Bot-Aufrufs nicht lange warten, deshalb knapp bemessen.
+    | timeout: Der Versand läuft ohne Queue. Ein hängender Bot-Aufruf darf den
+    | PHP-Prozess nicht lange belegen, deshalb knapp bemessen.
     | api_url ist fest, damit kein Env-Fehler den Token an einen fremden Host sendet.
     */
     'telegram' => [
@@ -109,7 +109,7 @@ return [
     | Kürzel von ntfy, z.B. 'warning,rotating_light').
     | Der Push-Text enthält nie die URL der Anfrage und nie die Details der
     | Meldung. fehlertext: Standard aus (Privacy by Default), wie bei Telegram.
-    | timeout: Der Versand ist synchron, deshalb knapp bemessen.
+    | timeout: Der Versand läuft ohne Queue, deshalb knapp bemessen.
     */
     'ntfy' => [
         'url' => env('ALERTS_NTFY_URL'),

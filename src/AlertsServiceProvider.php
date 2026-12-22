@@ -22,6 +22,7 @@ use ITHilbert\Alerts\Application\Drosselung;
 use ITHilbert\Alerts\Application\FreigabeLinks;
 use ITHilbert\Alerts\Application\MeldeAlert;
 use ITHilbert\Alerts\Application\Nachversandablage;
+use ITHilbert\Alerts\Application\Protokoll;
 use ITHilbert\Alerts\Application\StandardAlertReporter;
 use ITHilbert\Alerts\Application\Tagessammlung404;
 use ITHilbert\Alerts\Application\Versandschutz;
@@ -43,6 +44,7 @@ use ITHilbert\Alerts\Infrastructure\LaravelAktuelleAnfrage;
 use ITHilbert\Alerts\Infrastructure\NachAntwort;
 use ITHilbert\Alerts\Infrastructure\NotificationVersand;
 use ITHilbert\Alerts\Infrastructure\SignierteFreigabeLinks;
+use ITHilbert\Alerts\Infrastructure\StoerfestesLog;
 
 final class AlertsServiceProvider extends ServiceProvider
 {
@@ -58,11 +60,12 @@ final class AlertsServiceProvider extends ServiceProvider
     {
         $this->fuehreConfigZusammen();
 
+        $this->app->singleton(Protokoll::class, StoerfestesLog::class);
         $this->app->singleton(Drosselung::class, CacheDrosselung::class);
         $this->app->singleton(Tagessammlung404::class, CacheTagessammlung404::class);
         $this->app->singleton(Nachversandablage::class, CacheNachversandablage::class);
         // Fertige Instanzen: Unter Octane teilen sich so alle Anfrage-Apps dieselbe Liste und denselben Schutz.
-        $this->app->instance(Aufschub::class, new NachAntwort);
+        $this->app->instance(Aufschub::class, new NachAntwort(new StoerfestesLog));
         $this->app->instance(Versandschutz::class, new Versandschutz);
         $this->app->singleton(AlertVersand::class, NotificationVersand::class);
         $this->app->singleton(FreigabeLinks::class, SignierteFreigabeLinks::class);

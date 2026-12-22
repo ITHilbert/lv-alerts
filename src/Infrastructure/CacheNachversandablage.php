@@ -4,44 +4,31 @@ declare(strict_types=1);
 
 namespace ITHilbert\Alerts\Infrastructure;
 
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Factory;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Encryption\StringEncrypter;
 use ITHilbert\Alerts\Application\Nachversandablage;
-use ITHilbert\Alerts\Domain\Alert;
+use ITHilbert\Alerts\Application\Protokoll;
+use ITHilbert\Alerts\Domain\AbgelegteMeldung;
 use ITHilbert\Alerts\Exceptions\NachversandablageNichtVerfuegbar;
-use Psr\Log\LoggerInterface;
 
-/**
- * Ablage im Cache-Store der Drosselung: ein Eintrag mit allen Meldungen, älteste zuerst.
- * Offen steht nur der Zeitpunkt (Mikrosekunden seit 1970), die Meldung selbst ist verschlüsselt.
- *
- * Eintrag: list<['zeit' => int, 'daten' => string]>
- */
+/** Ablage im Cache-Store der Drosselung: ein Eintrag mit allen Meldungen als Liste von {@see Ablageeintrag}, älteste zuerst. */
 final class CacheNachversandablage implements Nachversandablage
 {
-    private const MIKRO = 1_000_000;
-
-    private const FRIST_SEKUNDEN = self::AUFBEWAHRUNG_TAGE * 86400;
-
     /** Der Encrypter kommt erst bei Bedarf aus dem Container: Ohne APP_KEY wirft er schon beim Auflösen, und genau das soll noch gemeldet werden. */
     public function __construct(
         private readonly Factory $caches,
         private readonly Config $config,
         private readonly Container $container,
-        private readonly LoggerInterface $logger,
+        private readonly Protokoll $logger,
     ) {}
 
-    public function ablegen(Alert $alert): bool
+    public function ablegen(AbgelegteMeldung $meldung): bool
     {
-        return $this->sicher(function () use ($alert): bool {
-            $eintrag = [
-                'zeit' => $this->mikrosekunden($alert->zeitpunkt),
-                'daten' => $this->encrypter()->encryptString(AlertJson::aus($alert)),
-            ];
+        return $this->sicher(function () use ($meldung): bool {
+            $eintrag = Ablageeintrag::verschluesselt($meldung, $this->encrypter());
 
             return $this->exklusiv(function (Cache $cache) use ($eintrag): bool {
                 $eintraege = $this->gueltige($cache);
@@ -51,7 +38,7 @@ final class CacheNachversandablage implements Nachversandablage
                 }
 
                 $eintraege[] = $eintrag;
-                usort($eintraege, static fn (array $a, array $b): int => $a['zeit'] <=> $b['zeit']);
+                usort($eintraege, static fn (Ablageeintrag $a, Ablageeintrag $b): int => $a->zeit <=> $b->zeit);
                 $this->schreibe($cache, $eintraege);
 
                 return true;
@@ -59,28 +46,33 @@ final class CacheNachversandablage implements Nachversandablage
         });
     }
 
-    public function entnimm(): ?Alert
+    public function entnimm(): ?AbgelegteMeldung
     {
-        [$alert, $unlesbar] = $this->sicher(function (): array {
+        [$meldung, $unlesbar] = $this->sicher(function (): array {
             $encrypter = $this->encrypter();
 
             return $this->exklusiv(function (Cache $cache) use ($encrypter): array {
                 $eintraege = $this->gueltige($cache);
-                $alert = null;
                 $unlesbar = 0;
 
-                if ($eintraege === []) {
-                    return [null, 0]; // Verfallenes räumt der Ablauf des Eintrags weg
+                foreach ($this->faellige($eintraege) as $stelle => $eintrag) {
+                    unset($eintraege[$stelle]);
+                    $meldung = $eintrag->meldung($encrypter);
+
+                    if ($meldung !== null) {
+                        $this->schreibe($cache, array_values($eintraege));
+
+                        return [$meldung, $unlesbar];
+                    }
+
+                    $unlesbar++;
                 }
 
-                while ($alert === null && ($eintrag = array_shift($eintraege)) !== null) {
-                    $alert = $this->entschluesselt($encrypter, $eintrag['daten']);
-                    $unlesbar += $alert === null ? 1 : 0;
+                if ($unlesbar > 0) {
+                    $this->schreibe($cache, array_values($eintraege));
                 }
 
-                $this->schreibe($cache, $eintraege);
-
-                return [$alert, $unlesbar];
+                return [null, $unlesbar]; // Verfallenes räumt der Ablauf des Eintrags weg
             });
         });
 
@@ -88,54 +80,47 @@ final class CacheNachversandablage implements Nachversandablage
             $this->logger->warning('Alerts: '.$unlesbar.' nicht lesbare Meldung(en) aus der Nachversandablage verworfen (z. B. neuer APP_KEY).');
         }
 
-        return $alert;
+        return $meldung;
     }
 
-    public function istLeer(): bool
+    public function hatFaelliges(): bool
     {
-        return $this->sicher(fn (): bool => $this->gueltige($this->cache()) === []);
+        return $this->sicher(fn (): bool => $this->faellige($this->gueltige($this->cache())) !== []);
     }
 
-    private function entschluesselt(StringEncrypter $encrypter, string $daten): ?Alert
+    /**
+     * @param  list<Ablageeintrag>  $eintraege
+     * @return array<int, Ablageeintrag> mit den Stellen aus $eintraege
+     */
+    private function faellige(array $eintraege): array
     {
-        try {
-            return AlertJson::lies($encrypter->decryptString($daten));
-        } catch (\Throwable) {
-            return null; // der Aufrufer zählt und protokolliert
-        }
+        return array_filter($eintraege, static fn (Ablageeintrag $e): bool => $e->istFaellig());
     }
 
-    /** @return list<array{zeit: int, daten: string}> ohne Verfallenes */
+    /** @return list<Ablageeintrag> ohne Verfallenes, älteste zuerst */
     private function gueltige(Cache $cache): array
     {
-        $eintraege = $cache->get($this->schluessel());
-        $grenze = $this->mikrosekunden(CarbonImmutable::now()) - self::FRIST_SEKUNDEN * self::MIKRO;
+        $roh = $cache->get($this->schluessel());
+        $eintraege = array_map(Ablageeintrag::ausRoh(...), is_array($roh) ? array_values($roh) : []);
 
-        return array_values(array_filter(
-            is_array($eintraege) ? $eintraege : [],
-            static fn (mixed $e): bool => is_array($e) && is_int($e['zeit'] ?? null) && is_string($e['daten'] ?? null) && $e['zeit'] > $grenze,
-        ));
+        return array_values(array_filter($eintraege, static fn (?Ablageeintrag $e): bool => $e !== null && $e->restSekunden() > 0));
     }
 
-    /** @param list<array{zeit: int, daten: string}> $eintraege sortiert nach Zeit */
+    /** @param list<Ablageeintrag> $eintraege älteste zuerst */
     private function schreibe(Cache $cache, array $eintraege): void
     {
-        if ($eintraege === []) {
-            $geschrieben = $cache->forget($this->schluessel());
-        } else {
-            $alter = $this->mikrosekunden(CarbonImmutable::now()) - $eintraege[array_key_last($eintraege)]['zeit'];
-            $geschrieben = $cache->put($this->schluessel(), $eintraege, max(1, self::FRIST_SEKUNDEN - intdiv($alter, self::MIKRO)));
-        }
+        $geschrieben = $eintraege === []
+            ? $cache->forget($this->schluessel())
+            : $cache->put(
+                $this->schluessel(),
+                array_map(static fn (Ablageeintrag $e): array => $e->roh(), $eintraege),
+                max(1, $eintraege[array_key_last($eintraege)]->restSekunden()),
+            );
 
         // Sonst ginge eine Meldung still verloren (ablegen) oder mehrfach raus (entnehmen).
         if (! $geschrieben) {
             throw new \RuntimeException('Cache nimmt den Eintrag nicht an.');
         }
-    }
-
-    private function mikrosekunden(CarbonImmutable $zeitpunkt): int
-    {
-        return (int) $zeitpunkt->format('Uu');
     }
 
     /**

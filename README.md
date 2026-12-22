@@ -233,7 +233,7 @@ Was auf dem Gerät ankommt:
 - **Tipp auf die Nachricht:** öffnet die Freigabe-Seite (Header `Click`).
 
 Timeouts: 5 s gesamt, 3 s für den Verbindungsaufbau (`ALERTS_NTFY_TIMEOUT`,
-`ALERTS_NTFY_CONNECT_TIMEOUT`). Der Versand ist synchron.
+`ALERTS_NTFY_CONNECT_TIMEOUT`). Der Versand läuft im selben PHP-Prozess, ohne Queue.
 
 ### Ohne ntfy: nur das Postfach
 
@@ -508,7 +508,11 @@ Scheitert auch der Nachversand, wartet die Meldung 10, 20, 40 Minuten und so wei
 
 Abgelegt bleiben höchstens 50 Meldungen, jede höchstens 3 Tage ab dem Vorfall. Kommt eine Meldung
 über mindestens einen Kanal an, gilt sie als zugestellt. `php artisan cache:clear` löscht auch
-Abgelegtes. Bricht der PHP-Prozess mitten im Versand ab, ist diese eine Meldung verloren.
+Abgelegtes. Bricht der PHP-Prozess mitten im Versand ab, ist diese eine Meldung verloren. Ist beim
+Nachversand kein Kanal mehr eingerichtet, entfällt das Abgelegte.
+
+Ist das Laravel-Log nicht beschreibbar (z. B. Platte voll), gehen Meldungen trotzdem raus; die
+Warnungen des Packages stehen dann im Fehlerlog von PHP.
 
 ## Fehlertext je Kanal und Datenschutz
 

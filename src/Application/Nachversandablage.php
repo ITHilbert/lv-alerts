@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace ITHilbert\Alerts\Application;
 
-use ITHilbert\Alerts\Domain\Alert;
+use ITHilbert\Alerts\Domain\AbgelegteMeldung;
 use ITHilbert\Alerts\Exceptions\NachversandablageNichtVerfuegbar;
 
 /** Meldungen, deren Versand auf allen Kanälen gescheitert ist, bis zum Nachversand. */
@@ -22,15 +22,15 @@ interface Nachversandablage
      *
      * @throws NachversandablageNichtVerfuegbar
      */
-    public function ablegen(Alert $alert): bool;
+    public function ablegen(AbgelegteMeldung $meldung): bool;
 
     /**
-     * Entnimmt die älteste Meldung; Verfallenes und Unlesbares wird dabei verworfen.
+     * Entnimmt die älteste fällige Meldung; Verfallenes und Unlesbares wird dabei verworfen.
      *
      * @throws NachversandablageNichtVerfuegbar
      */
-    public function entnimm(): ?Alert;
+    public function entnimm(): ?AbgelegteMeldung;
 
     /** @throws NachversandablageNichtVerfuegbar */
-    public function istLeer(): bool;
+    public function hatFaelliges(): bool;
 }

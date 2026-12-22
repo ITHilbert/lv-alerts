@@ -55,3 +55,6 @@ Bereich `main..HEAD` (f3b0a6d), Branch `task/versand-nach-antwort-4620`. „Sond
 
 ## Neue Tasks: keine (laut Auftrag)
 ## Fazit: nicht freigegeben
+
+## Behebung (Moderator, 2026-12-22)
+muss 1 und sollte 2, 3, 5, 6 behoben, je mit Regressions-Test. sollte 4: bewusst so, Regel in der Spec. kann 8, 9: Doku korrigiert. kann 7, 10: bleiben.

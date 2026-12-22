@@ -1,5 +1,5 @@
 # Versand nach der Antwort (#4620)
-Stand: Review 1 muss, 5 sollte, 4 kann; nächster Schritt T3
+Stand: Review-Funde behoben, nächster Schritt Abschluss und Tag 3.1.0
 
 ## Gehört in ein Paket für alle?
 Nutzer: 20 Apps (composer.lock). a) Alle betroffen, der Versand hält überall die Antwort auf. b) Inhalt, Kanäle, Sperre und Config bleiben; nur der Zeitpunkt des Versands ändert sich, dazu ein Scheduler-Eintrag, der ohne Abgelegtes nichts startet. c) Kein Schalter nötig, niemand braucht das Warten. Entscheidung: allgemein im Paket, Minor-Version.
@@ -16,4 +16,4 @@ Der Zeitpunkt der Meldung entsteht direkt vor dem Versand (`MeldeAlert::baue`), 
 Bestehende Tests: tests/Feature/DrosselungTest.php, DrosselErsatzTest.php, Http404DringendTest.php, HttpStatusErfassungTest.php, ExceptionErfassungTest.php, LogErfassungTest.php, PortTest.php, SammelmailVersandfehlerTest.php
 - [x] T1 (AK1–AK10) [senior] — Tests: tests/Feature/VersandNachAntwortTest.php, tests/Feature/NachversandTest.php
 - [x] T2 README, CHANGELOG
-- [ ] T3 (AK2, AK3, AK6, AK11) [senior] Funde 1, 2, 3, 5, 6 aus pruefung.md. Fund 4: bewusst so (Spec, Regeln). Funde 8, 9: Doku, Moderator. Funde 7, 10: bleiben.
+- [x] T3 (AK2, AK3, AK6, AK11) [senior] Funde 1, 2, 3, 5, 6 aus pruefung.md. Fund 4: bewusst so (Spec, Regeln). Funde 8, 9: Doku, Moderator. Funde 7, 10: bleiben.
