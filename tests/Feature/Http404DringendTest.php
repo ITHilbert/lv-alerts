@@ -103,7 +103,7 @@ final class Http404DringendTest extends TestCase
     {
         $liste = $this->konfig(['ALERTS_404_DRINGEND' => ' impressum , /datenschutz,, ,agb ,'])['erfassung']['http_404_dringend'] ?? null;
         $this->assertIsArray($liste);
-        $this->assertCount(3, $liste, 'Leere Einträge fallen weg.');
+        $this->assertSame(['impressum', 'imprint', '*/impressum', '*/imprint', 'datenschutz', 'agb'], $liste, 'Standard plus Umgebung, leere Einträge und Dubletten fallen weg.');
         config(['alerts.erfassung.http_404_dringend' => $liste]);
 
         $this->nichtGefunden('/impressum');
@@ -124,15 +124,11 @@ final class Http404DringendTest extends TestCase
 
     // AK12
     #[DataProvider('leereEnv')]
-    public function test_ohne_eintrag_ist_die_liste_leer_und_kein_404_dringend(?string $wert): void
+    public function test_ohne_eintrag_gilt_nur_der_paket_standard(?string $wert): void
     {
         $konfig = $this->konfig($wert === null ? [] : ['ALERTS_404_DRINGEND' => $wert]);
-        $this->assertArrayHasKey('http_404_dringend', $konfig['erfassung']);
-        $this->assertSame([], $konfig['erfassung']['http_404_dringend']);
 
-        config(['alerts.erfassung.http_404_dringend' => $konfig['erfassung']['http_404_dringend']]);
-        $this->nichtGefunden('/impressum', 'http://localhost/start');
-        $this->assertKeineMeldung();
+        $this->assertSame(['impressum', 'imprint', '*/impressum', '*/imprint'], $konfig['erfassung']['http_404_dringend'] ?? null);
     }
 
     // AK12
@@ -182,11 +178,11 @@ final class Http404DringendTest extends TestCase
     public function test_dringend_hat_vorrang_vor_der_ignorierliste(): void
     {
         config(['alerts.erfassung.http_404_ignorieren' => ['rechtliches/*']]);
-        $this->nichtGefunden('/rechtliches/impressum', 'http://localhost/start');
+        $this->nichtGefunden('/rechtliches/agb', 'http://localhost/start');
         $this->assertKeineMeldung(); // Gegenprobe
 
-        config(['alerts.erfassung.http_404_dringend' => ['rechtliches/impressum']]);
-        $this->nichtGefunden('/rechtliches/impressum');
+        config(['alerts.erfassung.http_404_dringend' => ['rechtliches/agb']]);
+        $this->nichtGefunden('/rechtliches/agb');
 
         $this->assertEineMeldung();
         $this->assertStringStartsWith(self::DRINGEND, $this->betreff($this->mail()));
