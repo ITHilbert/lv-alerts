@@ -59,7 +59,7 @@ final class TelegramAdresseTest extends TestCase
     {
         $this->get('/kaputt')->assertStatus(500);
 
-        $this->assertStringContainsString("URL: http://localhost/kaputt\n", $this->telegramText());
+        $this->assertStringContainsString("12:00:00\nURL: http://localhost/kaputt\nOrt: ", $this->telegramText());
     }
 
     /** @return array<string, array{string}> */

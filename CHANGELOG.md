@@ -16,6 +16,7 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 ### Upgrade
 
 - Nur bei veröffentlichter Telegram-Vorlage (`resources/views/vendor/alerts/telegram/alert.blade.php`): `$alert->vorfall->url` durch `$alert->vorfall->urlMuster` ersetzen.
+- Nur bei eigener Implementierung des Ports `AktuelleAnfrage` (auch in Tests): Methode `urlMuster()` ergänzen.
 
 ## 3.0.1 – 2026-12-22
 

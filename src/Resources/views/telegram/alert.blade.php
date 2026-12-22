@@ -1,3 +1,4 @@
+{{-- Telegram ist ein Drittanbieter: Routen-Muster statt Adresse, ohne Parameterwerte. --}}
 {!! $kennzeichen !!}{!! $alert->vorfall->titel !!}
 
 Projekt: {!! $alert->projekt !!}
@@ -5,7 +6,6 @@ Umgebung: {!! $alert->umgebung !!}
 Quelle: {!! $alert->vorfall->quelle->label() !!}
 Fingerabdruck: {!! $alert->vorfall->fingerabdruck->wert !!}
 Zeitpunkt: {!! $alert->zeitpunkt->format('d.m.Y H:i:s') !!}
-{{-- Telegram ist ein Drittanbieter: Routen-Muster statt Adresse, ohne Parameterwerte. --}}
 @if ($alert->vorfall->urlMuster)
 URL: {!! $alert->vorfall->urlMuster !!}
 @endif
