@@ -8,11 +8,11 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use ITHilbert\Alerts\Application\MeldeAlert;
+use ITHilbert\Alerts\Application\Protokoll;
 use ITHilbert\Alerts\Application\Schalter;
 use ITHilbert\Alerts\Domain\AlertQuelle;
 use ITHilbert\Alerts\Domain\Fingerabdruck;
 use ITHilbert\Alerts\Domain\Vorfall;
-use Psr\Log\LoggerInterface;
 
 final class StatusErfasser
 {
@@ -20,7 +20,7 @@ final class StatusErfasser
         private readonly MeldeAlert $meldeAlert,
         private readonly NichtGefundenErfasser $nichtGefunden,
         private readonly Repository $config,
-        private readonly LoggerInterface $logger,
+        private readonly Protokoll $logger,
     ) {}
 
     public function behandle(RequestHandled $ereignis): void

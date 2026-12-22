@@ -86,7 +86,7 @@ gesetzte Variable.
 | `ALERTS_404_DRINGEND` | leer | Weitere kommagetrennte Pfad-Muster, deren 404 **sofort** als `[DRINGEND]` gemeldet werden, z. B. `datenschutz,agb,widerruf`. Das Impressum (`impressum`, `imprint`, `*/impressum`, `*/imprint`) ist immer dringend. Muster wie bei `ALERTS_HTTP_404_IGNORIEREN`; führender `/` und Leerzeichen egal. Gilt mit und ohne Referer und vor Ignorier- und Scanner-Liste. Leer = nur das Impressum. In `config/alerts.php` auch als Array (`http_404_dringend`); alle Einträge kommen zusammen. |
 | `ALERTS_404_SAMMELMAIL_UHRZEIT` | `07:00` | Uhrzeit (`app.timezone`), zu der der Scheduler die Sammelmail des Vortags verschickt. |
 | `ALERTS_HTTP_404_IGNORIEREN` | leer | Kommagetrennte Pfad-Muster, deren 404 nicht gemeldet werden (z.B. `entwickler/*,manifest.json`). Muster wie bei `Request::is()`: ohne führenden `/`, `*` als Platzhalter, Groß-/Kleinschreibung egal. In `config/alerts.php` auch als Array. |
-| `ALERTS_IP_KUERZEN` | `false` | IP in 404- und 403-Meldungen gekürzt anzeigen: IPv4 mit letztem Block 0 (`203.0.113.57` → `203.0.113.0`), IPv6 mit den ersten 64 Bit (`2001:db8:1234:5678::`). Nicht kürzbare Werte erscheinen als „unbekannt“. Gilt auch für die Quellen in der Sammelmail. |
+| `ALERTS_IP_KUERZEN` | `false` | IP in 404- und 403-Meldungen gekürzt anzeigen: IPv4 mit letztem Block 0 (`203.0.113.57` → `203.0.113.0`), IPv6 mit den ersten 48 Bit (`2001:db8:1234:5678::1` → `2001:db8:1234::`). Nicht kürzbare Werte erscheinen als „unbekannt“. Gilt auch für die Quellen in der Sammelmail. |
 | `ALERTS_HTTP_403` | `true` | 403 bei angemeldetem Nutzer erfassen. |
 | `ALERTS_FREIGABE_TAGE` | `7` | Gültigkeit des Freigabe-Links in Tagen. |
 
@@ -233,7 +233,7 @@ Was auf dem Gerät ankommt:
 - **Tipp auf die Nachricht:** öffnet die Freigabe-Seite (Header `Click`).
 
 Timeouts: 5 s gesamt, 3 s für den Verbindungsaufbau (`ALERTS_NTFY_TIMEOUT`,
-`ALERTS_NTFY_CONNECT_TIMEOUT`). Der Versand ist synchron.
+`ALERTS_NTFY_CONNECT_TIMEOUT`). Der Versand läuft im selben PHP-Prozess, ohne Queue.
 
 ### Ohne ntfy: nur das Postfach
 
@@ -484,6 +484,36 @@ Gültigkeit ohne Anmeldung aufheben. Deshalb nur an eigene Empfänger senden.
 Die Bestätigungsseite und die Erfolgsseite laden keine externen Assets, Schriften oder Skripte
 (DSGVO).
 
+## Versand und Nachversand
+
+**Web-Anfrage:** Der Besucher bekommt zuerst seine Antwort, danach laufen Sperre und Versand. Das
+gilt für alle Quellen. Zeitpunkt und Adresse in der Meldung stammen vom Vorfall. Endet die Anfrage
+mit `exit` oder einem fatalen Fehler, verschickt das Package am Ende des PHP-Prozesses.
+
+- Der PHP-Prozess bleibt bis zum Ende des Versands belegt. Dauert er regelmäßig lange, liegt das am
+  Mailserver; ein `timeout` am SMTP-Mailer in `config/mail.php` begrenzt es.
+- Die Antwort ist vorher vollständig beim Besucher, wenn PHP über FPM, FrankenPHP oder LiteSpeed läuft. Bei
+  `mod_php` kann die Verbindung bis zum Ende des Versands offen bleiben.
+
+**Nachversand:** Scheitern alle Kanäle, legt das Package die Meldung verschlüsselt im Cache-Store
+der Drosselung ab. Sie geht mit dem ursprünglichen Zeitpunkt raus:
+
+- alle 5 Minuten über den Scheduler (`php artisan alerts:nachversand`, startet nur, wenn etwas
+  fällig ist) und
+- nach der nächsten erfolgreich verschickten Meldung, also auch ohne Cron.
+
+Scheitert auch der Nachversand, wartet die Meldung 10, 20, 40 Minuten und so weiter, höchstens
+6 Stunden, und hält jüngere nicht auf. Nimmt der Mailserver an, antwortet aber erst nach dem
+`timeout`, kann eine Meldung mehrfach ankommen.
+
+Abgelegt bleiben höchstens 50 Meldungen, jede höchstens 3 Tage ab dem Vorfall. Kommt eine Meldung
+über mindestens einen Kanal an, gilt sie als zugestellt. `php artisan cache:clear` löscht auch
+Abgelegtes. Bricht der PHP-Prozess mitten im Versand ab, ist diese eine Meldung verloren. Ist beim
+Nachversand kein Kanal mehr eingerichtet, entfällt das Abgelegte.
+
+Ist das Laravel-Log nicht beschreibbar (z. B. Platte voll), gehen Meldungen trotzdem raus; die
+Warnungen des Packages stehen dann im Fehlerlog von PHP.
+
 ## Fehlertext je Kanal und Datenschutz
 
 Der Fehlertext ist die technische Meldung einer Exception oder der Parameter `fehlertext` aus
@@ -541,9 +571,10 @@ vendor/bin/phpunit
 
 ## Hinweise
 
-- **Versand ist synchron.** Mail und Telegram werden direkt im Request oder Befehl verschickt.
-  Ein Queue-Worker ist nicht nötig. Der Grund: Fällt der Worker aus, bliebe sonst genau die
-  Meldung aus, die den Ausfall anzeigen soll. Telegram und ntfy haben einen knappen Timeout (5 s).
+- **Kein Queue-Worker nötig.** Der Versand läuft im selben PHP-Prozess. Der Grund: Fällt der
+  Worker aus, bliebe sonst genau die Meldung aus, die den Ausfall anzeigen soll. In einer
+  Web-Anfrage wird erst nach der Antwort verschickt (siehe „Versand und Nachversand“), in Befehl,
+  Scheduler und Queue-Worker sofort. Telegram und ntfy haben einen knappen Timeout (5 s).
 - Die Abschaltung über `ALERTS_ENABLED=false` wirkt auf Erfassung und Versand.
 - Eigene Kanäle (z.B. Slack) sind nicht enthalten. Sie lassen sich später als zusätzliche
   Notification-Kanäle ergänzen, ohne den Port zu ändern.

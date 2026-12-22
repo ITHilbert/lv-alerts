@@ -8,11 +8,11 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Log\Events\MessageLogged;
 use ITHilbert\Alerts\Application\AktuelleAnfrage;
 use ITHilbert\Alerts\Application\MeldeAlert;
+use ITHilbert\Alerts\Application\Protokoll;
 use ITHilbert\Alerts\Application\Schalter;
 use ITHilbert\Alerts\Domain\AlertQuelle;
 use ITHilbert\Alerts\Domain\Fingerabdruck;
 use ITHilbert\Alerts\Domain\Vorfall;
-use Psr\Log\LoggerInterface;
 
 final class LogErfasser
 {
@@ -22,7 +22,7 @@ final class LogErfasser
         private readonly MeldeAlert $meldeAlert,
         private readonly AktuelleAnfrage $anfrage,
         private readonly Repository $config,
-        private readonly LoggerInterface $logger,
+        private readonly Protokoll $logger,
     ) {}
 
     public function behandle(MessageLogged $eintrag): void

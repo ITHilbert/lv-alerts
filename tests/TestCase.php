@@ -56,7 +56,8 @@ use Symfony\Component\Mime\Email;
  *   - Mail: Betreff „[<app.name>] <Titel>“. Views `alerts::mail.alert`, Telegram-Text aus `alerts::telegram.alert`.
  *   - Telegram: POST {api_url}/bot{token}/sendMessage über den Laravel-HTTP-Client, Felder chat_id, text;
  *     Link im Text oder als Inline-Button.
- *   - Versand synchron (nichts auf die Queue).
+ *   - Versand ohne Queue: in einer Web-Anfrage erst nach der Antwort (Kernel::terminate, sonst Prozessende),
+ *     in Befehl, Scheduler und Queue-Worker sofort (versand-nach-antwort AK1–AK3).
  *
  *  Freigabe
  *   - Command `alerts:reset {fingerabdruck?} {--all}`; unbekannter Fingerabdruck oder keine Angabe → Exit 1.

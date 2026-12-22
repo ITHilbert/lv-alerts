@@ -9,13 +9,13 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use ITHilbert\Alerts\Application\MeldeAlert;
+use ITHilbert\Alerts\Application\Protokoll;
 use ITHilbert\Alerts\Application\Tagessammlung404;
 use ITHilbert\Alerts\Domain\AlertQuelle;
 use ITHilbert\Alerts\Domain\Aufruf404;
 use ITHilbert\Alerts\Domain\Fingerabdruck;
 use ITHilbert\Alerts\Domain\Vorfall;
 use ITHilbert\Alerts\Exceptions\TagessammlungNichtVerfuegbar;
-use Psr\Log\LoggerInterface;
 
 /**
  * Ordnet einen 404 ein: dringender Pfad → sofortige Meldung; Scanner- oder ignorierter Pfad → nichts;
@@ -31,7 +31,7 @@ final class NichtGefundenErfasser
         private readonly MeldeAlert $meldeAlert,
         private readonly Tagessammlung404 $sammlung,
         private readonly Repository $config,
-        private readonly LoggerInterface $logger,
+        private readonly Protokoll $logger,
     ) {}
 
     public function behandle(Request $request, Herkunft $herkunft): void

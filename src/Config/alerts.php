@@ -85,8 +85,8 @@ return [
     | daher ist der Fehlertext standardmäßig AUS (Privacy by Default). Wer ihn
     | aktiviert, übernimmt diese Verantwortung bewusst.
     |
-    | timeout: Der Versand ist synchron. Die Seite darf wegen eines hängenden
-    | Bot-Aufrufs nicht lange warten, deshalb knapp bemessen.
+    | timeout: Der Versand läuft ohne Queue. Ein hängender Bot-Aufruf darf den
+    | PHP-Prozess nicht lange belegen, deshalb knapp bemessen.
     | api_url ist fest, damit kein Env-Fehler den Token an einen fremden Host sendet.
     */
     'telegram' => [
@@ -109,7 +109,7 @@ return [
     | Kürzel von ntfy, z.B. 'warning,rotating_light').
     | Der Push-Text enthält nie die URL der Anfrage und nie die Details der
     | Meldung. fehlertext: Standard aus (Privacy by Default), wie bei Telegram.
-    | timeout: Der Versand ist synchron, deshalb knapp bemessen.
+    | timeout: Der Versand läuft ohne Queue, deshalb knapp bemessen.
     */
     'ntfy' => [
         'url' => env('ALERTS_NTFY_URL'),
@@ -200,7 +200,7 @@ return [
     | http_404_sammelmail: `uhrzeit` des täglichen Versands (HH:MM, Standard 07:00),
     | `pfade` = höchstens so viele Pfade in der Mail, der Rest als „… und n weitere“.
     | ip_kuerzen: IP in 404-/403-Meldungen gekürzt anzeigen (IPv4 letzter Block 0,
-    | IPv6 die ersten 64 Bit), auch in der Sammelmail.
+    | IPv6 die ersten 48 Bit), auch in der Sammelmail.
     | http_403: Nur bei angemeldetem Nutzer. Anonyme 403 sind meist Scanner.
     */
     'erfassung' => [

@@ -329,15 +329,15 @@ final class ScannerRauschenTest extends TestCase
     }
 
     // AK13
-    public function test_ipv6_wird_auf_die_ersten_64_bit_gekuerzt(): void
+    public function test_ipv6_wird_auf_die_ersten_48_bit_gekuerzt(): void
     {
         config(['alerts.erfassung.ip_kuerzen' => true]);
 
         $this->anfrage('/dringend/alt', '2001:db8:1234:5678:9abc::1');
 
         foreach ([$this->mailText($this->mail()), $this->telegramText()] as $text) {
-            $this->assertStringContainsString('IP: 2001:db8:1234:5678::', $text);
-            $this->assertStringNotContainsString('9abc', $text);
+            $this->assertStringContainsString('IP: 2001:db8:1234::', $text);
+            $this->assertStringNotContainsString('5678', $text);
         }
     }
 

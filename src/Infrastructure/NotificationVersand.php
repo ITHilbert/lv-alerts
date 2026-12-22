@@ -8,6 +8,7 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Notifications\AnonymousNotifiable;
 use ITHilbert\Alerts\Application\AlertVersand;
+use ITHilbert\Alerts\Application\Protokoll;
 use ITHilbert\Alerts\Domain\Alert;
 use ITHilbert\Alerts\Exceptions\VersandGescheitert;
 use ITHilbert\Alerts\Infrastructure\Notification\AlertNotification;
@@ -15,14 +16,13 @@ use ITHilbert\Alerts\Infrastructure\Notification\DatenbankChannel;
 use ITHilbert\Alerts\Infrastructure\Notification\NtfyChannel;
 use ITHilbert\Alerts\Infrastructure\Notification\TelegramChannel;
 use ITHilbert\Alerts\Infrastructure\Ntfy\NtfyKanal;
-use Psr\Log\LoggerInterface;
 
 final class NotificationVersand implements AlertVersand
 {
     public function __construct(
         private readonly Dispatcher $dispatcher,
         private readonly Repository $config,
-        private readonly LoggerInterface $logger,
+        private readonly Protokoll $logger,
         private readonly NtfyKanal $ntfy,
     ) {}
 

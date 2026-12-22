@@ -11,8 +11,8 @@ use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Filesystem\Filesystem;
 use ITHilbert\Alerts\Application\Drosselung;
+use ITHilbert\Alerts\Application\Protokoll;
 use ITHilbert\Alerts\Domain\Fingerabdruck;
-use Psr\Log\LoggerInterface;
 
 final class CacheDrosselung implements Drosselung
 {
@@ -22,7 +22,7 @@ final class CacheDrosselung implements Drosselung
     public function __construct(
         private readonly Factory $caches,
         private readonly Config $config,
-        private readonly LoggerInterface $logger,
+        private readonly Protokoll $logger,
     ) {}
 
     public function betrete(Fingerabdruck $fingerabdruck): ?int
