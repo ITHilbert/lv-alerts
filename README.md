@@ -281,10 +281,11 @@ Betreiber sie entfernt. Der Text im Postfach ist derselbe wie beim ntfy-Push (oh
 | Log (`Log`) | `Log::critical()`, `Log::alert()`, `Log::emergency()`. `error` und darunter lösen nichts aus. | In dieser Reihenfolge: gültiger `alert_key` im Kontext; Exception im Kontext (`exception`) → wie bei der Exception-Erfassung; sonst `log.<meldung-normalisiert>.<hash>` | Log-Meldung |
 | 404 dringend (`404`) | Antwort 404 auf das Impressum oder einen Pfad aus `http_404_dringend` (`ALERTS_404_DRINGEND`), mit oder ohne Referer. Sofort, Betreff mit `[DRINGEND]`. Details: `Referer`, `IP`, `User-Agent`. | `404.<pfad>.<hash>` | „Seite nicht gefunden (404)“ |
 | 404-Sammelmail (`404`) | Alle übrigen 404 eines Tages, außer Pfaden aus `http_404_ignorieren` und `http_404_scanner`. Einmal täglich per Befehl `alerts:404-sammelmail` (siehe unten). | `404.sammelmeldung.<hash>` (je Tag, ohne Drosselung) | „404-Sammelmeldung TT.MM.JJJJ: n Pfade, m Aufrufe“ |
-| 403 (`403`) | Antwort 403 und ein angemeldeter Nutzer. Anonyme 403 werden ignoriert. Ohne Sammeln und ohne Ignorierlisten. Details: `IP`, `User-Agent`. | `403.<pfad>.<hash>` | „Zugriff verweigert (403)“ |
+| 403 (`403`) | Antwort 403 und ein angemeldeter Nutzer. Anonyme 403 werden ignoriert. Ohne Sammeln und ohne Ignorierlisten. Details: `IP`, `User-Agent`. | `403.<routen-muster>.<hash>` | „Zugriff verweigert (403)“ |
 | Port (`Meldung`) | Aufruf von `AlertReporter::melde()` | genau der übergebene Schlüssel | `titel` aus `Meldung` |
 
-Bei 404 und 403 wird nur der Pfad für den Fingerabdruck verwendet. Der Query-String fehlt in
+Bei 404 und 403 wird nur der Pfad für den Fingerabdruck verwendet; bei 403 ist davon nur das
+Routen-Muster lesbar (`403.kunden-kunde.<hash>`). Der Query-String fehlt in
 allen Nachrichten. Die 403-Nachricht enthält keine Nutzerdaten (kein Name, keine ID, keine E-Mail).
 
 Exceptions und Log-Einträge ab `critical` tragen `[DRINGEND]` vor dem Betreff (`[DRINGEND] [<APP_NAME>] <titel>`),
@@ -509,8 +510,8 @@ Datenschutz-Hinweise:
   Daten an Telegram übertragen werden dürfen.
 - `details` in `Meldung` landen unverändert in Mail und Telegram. Dort keine personenbezogenen
   Daten übergeben.
-- Die URL in der Nachricht enthält keinen Query-String. An Telegram geht bei Exceptions, Logs und
-  Meldungen über den Port statt der Parameterwerte das Routen-Muster, z.B. `/kunden/{kunde}`; ohne
+- Die URL in der Nachricht enthält keinen Query-String. An Telegram geht bei Exceptions, Logs, 403
+  und Meldungen über den Port statt der Parameterwerte das Routen-Muster, z.B. `/kunden/{kunde}`; ohne
   gefundene Route fehlt die Zeile. Die volle Adresse steht nur in der Mail.
 
 ## Vorlagen überschreiben

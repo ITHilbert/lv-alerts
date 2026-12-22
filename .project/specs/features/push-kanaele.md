@@ -22,7 +22,7 @@ Ergänzt AK13 der Spec [grundgeruest](grundgeruest.md) und die Kanäle je Quelle
 - Die Migration wird per `loadMigrationsFrom` geladen und ist als `alerts-migrations` publishbar; sie ändert nur die neue Tabelle.
 - ntfy über einen eigenen schlanken Adapter auf Laravels HTTP-Client (Muster des Telegram-Adapters, Fremd-Exceptions übersetzt, Token nie im Log), keine Composer-Abhängigkeit.
 - Abholen per HTTP und über den Anwendungsfall `Postfach`; das Paket hat keinen MCP-Server, ein MCP-Tool der Host-Anwendung nutzt `Postfach` direkt.
-- Der Fingerabdruck einer 404/403 enthält den URL-Pfad (gehasht angehängt) und steht im Push-Text; er gilt als Kennung, nicht als „URL der Anfrage“ (AK8).
+- Der Fingerabdruck einer 404 enthält den URL-Pfad, der einer 403 das Routen-Muster (Pfad jeweils gehasht angehängt) und steht im Push-Text; er gilt als Kennung, nicht als „URL der Anfrage“ (AK8).
 - Keine Bereinigung alter Postfach-Zeilen, kein Abonnieren auf Paketseite, keine eigene Oberfläche.
 
 ## Akzeptanzkriterien
