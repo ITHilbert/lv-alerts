@@ -10,6 +10,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 - Nachversand (#4620): Scheitern alle Kanäle, bleibt die Meldung verschlüsselt abgelegt und wird nachgeschickt, alle 5 Minuten über den Scheduler (`alerts:nachversand`) und nach der nächsten erfolgreichen Meldung. Höchstens 50 Meldungen, je 3 Tage. Bisher war sie verloren.
 
+### Geändert
+
+- `ALERTS_IP_KUERZEN` (#4618): IPv6-Adressen behalten nur noch die ersten 48 statt 64 Bit (`2001:db8:1234:5678::1` → `2001:db8:1234::`). 64 Bit bezeichnen oft genau einen Anschluss. IPv4 bleibt wie bisher.
+
 ### Behoben
 
 - Der Besucher wartet nicht mehr auf den Versand (#4620): In Web-Anfragen gehen Meldungen erst nach der Antwort raus. Bisher hielt ein langsamer Mailserver zum Beispiel eine 404-Seite 10 Sekunden auf. Befehle, Scheduler und Queue-Worker verschicken weiter sofort.

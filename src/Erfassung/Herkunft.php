@@ -60,7 +60,7 @@ final readonly class Herkunft
             : $this->userAgent;
     }
 
-    /** IPv4: letzter Block 0; IPv6: die ersten 64 Bit, Rest null. null, wenn keine gültige IP. */
+    /** IPv4: letzter Block 0; IPv6: die ersten 48 Bit (64 bezeichnen oft genau einen Anschluss), Rest null. null, wenn keine gültige IP. */
     private static function gekuerzt(string $ip): ?string
     {
         $binaer = inet_pton($ip);
@@ -69,7 +69,7 @@ final readonly class Herkunft
             return null;
         }
 
-        $behalten = strlen($binaer) === 4 ? 3 : 8;
+        $behalten = strlen($binaer) === 4 ? 3 : 6;
         $gekuerzt = inet_ntop(substr($binaer, 0, $behalten).str_repeat("\0", strlen($binaer) - $behalten));
 
         return $gekuerzt === false ? null : $gekuerzt;

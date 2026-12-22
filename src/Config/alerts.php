@@ -200,7 +200,7 @@ return [
     | http_404_sammelmail: `uhrzeit` des täglichen Versands (HH:MM, Standard 07:00),
     | `pfade` = höchstens so viele Pfade in der Mail, der Rest als „… und n weitere“.
     | ip_kuerzen: IP in 404-/403-Meldungen gekürzt anzeigen (IPv4 letzter Block 0,
-    | IPv6 die ersten 64 Bit), auch in der Sammelmail.
+    | IPv6 die ersten 48 Bit), auch in der Sammelmail.
     | http_403: Nur bei angemeldetem Nutzer. Anonyme 403 sind meist Scanner.
     */
     'erfassung' => [

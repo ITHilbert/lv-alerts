@@ -86,7 +86,7 @@ gesetzte Variable.
 | `ALERTS_404_DRINGEND` | leer | Weitere kommagetrennte Pfad-Muster, deren 404 **sofort** als `[DRINGEND]` gemeldet werden, z. B. `datenschutz,agb,widerruf`. Das Impressum (`impressum`, `imprint`, `*/impressum`, `*/imprint`) ist immer dringend. Muster wie bei `ALERTS_HTTP_404_IGNORIEREN`; führender `/` und Leerzeichen egal. Gilt mit und ohne Referer und vor Ignorier- und Scanner-Liste. Leer = nur das Impressum. In `config/alerts.php` auch als Array (`http_404_dringend`); alle Einträge kommen zusammen. |
 | `ALERTS_404_SAMMELMAIL_UHRZEIT` | `07:00` | Uhrzeit (`app.timezone`), zu der der Scheduler die Sammelmail des Vortags verschickt. |
 | `ALERTS_HTTP_404_IGNORIEREN` | leer | Kommagetrennte Pfad-Muster, deren 404 nicht gemeldet werden (z.B. `entwickler/*,manifest.json`). Muster wie bei `Request::is()`: ohne führenden `/`, `*` als Platzhalter, Groß-/Kleinschreibung egal. In `config/alerts.php` auch als Array. |
-| `ALERTS_IP_KUERZEN` | `false` | IP in 404- und 403-Meldungen gekürzt anzeigen: IPv4 mit letztem Block 0 (`203.0.113.57` → `203.0.113.0`), IPv6 mit den ersten 64 Bit (`2001:db8:1234:5678::`). Nicht kürzbare Werte erscheinen als „unbekannt“. Gilt auch für die Quellen in der Sammelmail. |
+| `ALERTS_IP_KUERZEN` | `false` | IP in 404- und 403-Meldungen gekürzt anzeigen: IPv4 mit letztem Block 0 (`203.0.113.57` → `203.0.113.0`), IPv6 mit den ersten 48 Bit (`2001:db8:1234:5678::1` → `2001:db8:1234::`). Nicht kürzbare Werte erscheinen als „unbekannt“. Gilt auch für die Quellen in der Sammelmail. |
 | `ALERTS_HTTP_403` | `true` | 403 bei angemeldetem Nutzer erfassen. |
 | `ALERTS_FREIGABE_TAGE` | `7` | Gültigkeit des Freigabe-Links in Tagen. |
 
