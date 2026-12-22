@@ -49,6 +49,7 @@ final class StatusErfasser
             titel: 'Zugriff verweigert (403)',
             url: $request->url(),
             details: $this->herkunft($request)->details(),
+            urlMuster: $request->url(),
         ));
     }
 

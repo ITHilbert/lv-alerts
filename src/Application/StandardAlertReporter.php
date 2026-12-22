@@ -26,6 +26,7 @@ final class StandardAlertReporter implements AlertReporter
             fehlertext: $meldung->fehlertext,
             url: $this->anfrage->url(),
             details: $meldung->details,
+            urlMuster: $this->anfrage->urlMuster(),
         ));
     }
 }

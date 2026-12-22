@@ -41,6 +41,7 @@ final class LogErfasser
             titel: mb_strimwidth($nachricht, 0, 200, '…'),
             url: $this->anfrage->url(),
             dringend: true,
+            urlMuster: $this->anfrage->urlMuster(),
         ));
     }
 

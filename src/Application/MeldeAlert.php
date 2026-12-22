@@ -60,6 +60,7 @@ final class MeldeAlert
                 $vorfall->url,
                 $vorfall->details,
                 $vorfall->dringend,
+                $vorfall->urlMuster,
             );
         }
 
