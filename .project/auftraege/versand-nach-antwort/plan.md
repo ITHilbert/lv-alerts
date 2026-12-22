@@ -1,5 +1,5 @@
 # Versand nach der Antwort (#4620)
-Stand: Spec geschrieben, nächster Schritt T1 Tests
+Stand: Tests rot (27 von 30), nächster Schritt T1 Umsetzung
 
 ## Gehört in ein Paket für alle?
 Nutzer: 20 Apps (composer.lock). a) Alle betroffen, der Versand hält überall die Antwort auf. b) Inhalt, Kanäle, Sperre und Config bleiben; nur der Zeitpunkt des Versands ändert sich, dazu ein Scheduler-Eintrag, der ohne Abgelegtes nichts startet. c) Kein Schalter nötig, niemand braucht das Warten. Entscheidung: allgemein im Paket, Minor-Version.
