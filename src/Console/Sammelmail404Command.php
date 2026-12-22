@@ -8,13 +8,14 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use ITHilbert\Alerts\Application\VersendeSammelmail404;
 use ITHilbert\Alerts\Exceptions\TagessammlungNichtVerfuegbar;
+use ITHilbert\Alerts\Exceptions\VersandGescheitert;
 use Psr\Log\LoggerInterface;
 
 final class Sammelmail404Command extends Command
 {
     public const NAME = 'alerts:404-sammelmail';
 
-    protected $signature = self::NAME.' {--datum= : Tag als JJJJ-MM-TT, Standard: Vortag}';
+    protected $signature = self::NAME.' {--datum= : Tag als JJJJ-MM-TT, Standard: Vortag samt noch nicht verschickter Tage}';
 
     protected $description = 'Verschickt die tägliche Sammelmail aller 404 eines Tages';
 
@@ -28,24 +29,48 @@ final class Sammelmail404Command extends Command
             return self::FAILURE;
         }
 
+        if ($this->mitDatum()) {
+            return $this->versende($versendeSammelmail, $logger, $tag) ? self::SUCCESS : self::FAILURE;
+        }
+
+        $erfolg = true;
+
+        foreach ($versendeSammelmail->tageBis($tag) as $einTag) {
+            $erfolg = $this->versende($versendeSammelmail, $logger, $einTag, meldeLeer: $einTag->equalTo($tag)) && $erfolg;
+        }
+
+        return $erfolg ? self::SUCCESS : self::FAILURE;
+    }
+
+    private function versende(VersendeSammelmail404 $versendeSammelmail, LoggerInterface $logger, CarbonImmutable $tag, bool $meldeLeer = true): bool
+    {
+        $datum = $tag->format('d.m.Y');
+
         try {
             $bericht = $versendeSammelmail->ausfuehren($tag);
         } catch (TagessammlungNichtVerfuegbar $e) {
             $logger->warning('Alerts: 404-Sammelmail nicht verschickt – '.$e->getMessage());
             $this->error('404-Sammelmail nicht verschickt: '.$e->getMessage());
 
-            return self::FAILURE;
+            return false;
+        } catch (VersandGescheitert $e) {
+            $this->error('404-Sammelmail für '.$datum.' nicht verschickt, die Sammlung bleibt erhalten: '.$e->getMessage());
+
+            return false;
         }
 
-        if ($bericht === null) {
-            $this->info('Keine 404 für '.$tag->format('d.m.Y').'.');
-
-            return self::SUCCESS;
+        if ($bericht !== null) {
+            $this->info('Verschickt: '.$bericht->titel());
+        } elseif ($meldeLeer) {
+            $this->info('Keine 404 für '.$datum.'.');
         }
 
-        $this->info('Verschickt: '.$bericht->titel());
+        return true;
+    }
 
-        return self::SUCCESS;
+    private function mitDatum(): bool
+    {
+        return ! in_array($this->option('datum'), [null, ''], true);
     }
 
     private function tag(): ?CarbonImmutable
@@ -54,7 +79,7 @@ final class Sammelmail404Command extends Command
         $zone = is_string($zone) && $zone !== '' ? $zone : null;
         $datum = $this->option('datum');
 
-        if ($datum === null || $datum === '') {
+        if (! $this->mitDatum()) {
             return CarbonImmutable::now($zone)->subDay()->startOfDay();
         }
 

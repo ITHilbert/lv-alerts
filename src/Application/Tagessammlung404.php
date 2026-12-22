@@ -12,6 +12,9 @@ use ITHilbert\Alerts\Exceptions\TagessammlungNichtVerfuegbar;
 /** Sammelt die 404 eines Kalendertags für die tägliche Sammelmail. */
 interface Tagessammlung404
 {
+    /** So viele Tage nach ihrem Tag bleibt eine Sammlung höchstens erhalten. */
+    public const AUFBEWAHRUNG_TAGE = 3;
+
     /** @throws TagessammlungNichtVerfuegbar */
     public function merke(CarbonImmutable $tag, Aufruf404 $aufruf): void;
 
@@ -24,4 +27,12 @@ interface Tagessammlung404
      * @throws TagessammlungNichtVerfuegbar
      */
     public function entnimm(CarbonImmutable $tag): Tagesstand404;
+
+    /**
+     * Legt einen entnommenen Stand zurück und führt ihn mit inzwischen gemerkten Aufrufen zusammen.
+     * Der Ablauf zählt weiter ab dem Tag der Sammlung.
+     *
+     * @throws TagessammlungNichtVerfuegbar
+     */
+    public function legeZurueck(CarbonImmutable $tag, Tagesstand404 $stand): void;
 }

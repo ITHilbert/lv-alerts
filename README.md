@@ -297,6 +297,10 @@ Jeder 404 eines Tages (Zeitzone `app.timezone`) landet in der Tagessammlung; der
 `php artisan alerts:404-sammelmail` verschickt die Sammlung des Vortags als **eine** Meldung und leert
 sie danach (`--datum=JJJJ-MM-TT` für einen bestimmten Tag; ohne 404 wird nichts verschickt).
 
+**Versand gescheitert:** Nimmt kein eingerichteter Kanal die Meldung an (z. B. `MAIL_FROM_ADDRESS` fehlt),
+endet der Befehl mit Exit-Code 1 und die Sammlung bleibt erhalten. Der nächste tägliche Lauf holt sie nach,
+je Tag eine eigene Mail, solange die Aufbewahrungsfrist läuft (siehe „Speicher“).
+
 - **Zeitplan:** Das Package trägt den Befehl selbst in den Scheduler ein (täglich um
   `ALERTS_404_SAMMELMAIL_UHRZEIT`, Standard 07:00, `withoutOverlapping`). Die App braucht nur den
   üblichen Cron: `* * * * * cd /pfad/zur/app && php artisan schedule:run >> /dev/null 2>&1`.
