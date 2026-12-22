@@ -491,7 +491,8 @@ gilt für alle Quellen. Zeitpunkt und Adresse in der Meldung stammen vom Vorfall
 mit `exit` oder einem fatalen Fehler, verschickt das Package am Ende des PHP-Prozesses.
 
 - Der PHP-Prozess bleibt bis zum Ende des Versands belegt. Dauert er regelmäßig lange, liegt das am
-  Mailserver; ein `timeout` am SMTP-Mailer in `config/mail.php` begrenzt es.
+  Mailserver; ein `timeout` am SMTP-Mailer in `config/mail.php` begrenzt es. Nicht unter 15 Sekunden setzen: Manche
+  Mailserver antworten beim ersten Kontakt erst nach rund 10 Sekunden.
 - Die Antwort ist vorher vollständig beim Besucher, wenn PHP über FPM, FrankenPHP oder LiteSpeed läuft. Bei
   `mod_php` kann die Verbindung bis zum Ende des Versands offen bleiben.
 
