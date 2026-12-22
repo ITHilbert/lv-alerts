@@ -83,7 +83,7 @@ gesetzte Variable.
 | `ALERTS_EXCEPTIONS` | `true` | Unbehandelte Exceptions erfassen. |
 | `ALERTS_LOG` | `true` | Log-Einträge ab Level `critical` erfassen. |
 | `ALERTS_HTTP_404` | `true` | 404 erfassen (Tagessammlung und dringende Pfade). `false` = keine 404-Meldungen. |
-| `ALERTS_404_DRINGEND` | leer | Kommagetrennte Pfad-Muster, deren 404 **sofort** als `[DRINGEND]` gemeldet werden, z. B. `impressum,datenschutz,agb,widerruf`. Muster wie bei `ALERTS_HTTP_404_IGNORIEREN`; führender `/` und Leerzeichen egal. Gilt mit und ohne Referer und vor Ignorier- und Scanner-Liste. Leer = kein 404 ist dringend. In `config/alerts.php` auch als Array (`http_404_dringend`). |
+| `ALERTS_404_DRINGEND` | leer | Weitere kommagetrennte Pfad-Muster, deren 404 **sofort** als `[DRINGEND]` gemeldet werden, z. B. `datenschutz,agb,widerruf`. Das Impressum (`impressum`, `imprint`, `*/impressum`, `*/imprint`) ist immer dringend. Muster wie bei `ALERTS_HTTP_404_IGNORIEREN`; führender `/` und Leerzeichen egal. Gilt mit und ohne Referer und vor Ignorier- und Scanner-Liste. Leer = nur das Impressum. In `config/alerts.php` auch als Array (`http_404_dringend`); alle Einträge kommen zusammen. |
 | `ALERTS_404_SAMMELMAIL_UHRZEIT` | `07:00` | Uhrzeit (`app.timezone`), zu der der Scheduler die Sammelmail des Vortags verschickt. |
 | `ALERTS_HTTP_404_IGNORIEREN` | leer | Kommagetrennte Pfad-Muster, deren 404 nicht gemeldet werden (z.B. `entwickler/*,manifest.json`). Muster wie bei `Request::is()`: ohne führenden `/`, `*` als Platzhalter, Groß-/Kleinschreibung egal. In `config/alerts.php` auch als Array. |
 | `ALERTS_IP_KUERZEN` | `false` | IP in 404- und 403-Meldungen gekürzt anzeigen: IPv4 mit letztem Block 0 (`203.0.113.57` → `203.0.113.0`), IPv6 mit den ersten 64 Bit (`2001:db8:1234:5678::`). Nicht kürzbare Werte erscheinen als „unbekannt“. Gilt auch für die Quellen in der Sammelmail. |
@@ -118,13 +118,28 @@ vollständig anstelle der Liste des Pakets. Die Scanner-Muster stehen deshalb un
 statt sie zu verdrängen. Wer die Scanner-Liste ändern will, setzt `http_404_scanner` selbst –
 eine eigene Liste ersetzt den Standard, `[]` schaltet ihn ab.
 
+**Ausnahme `http_404_dringend`:** Diese Liste **ergänzt** den Standard. Das Impressum bleibt immer
+dringend, Einträge aus `ALERTS_404_DRINGEND` gelten zusätzlich. Eine Website mit weiteren
+Rechtsseiten braucht nur:
+
+```php
+// config/alerts.php
+return [
+    'erfassung' => [
+        'http_404_dringend' => ['datenschutz', 'agb', 'widerruf', 'barrierefreiheit'], // zusätzlich zum Impressum
+    ],
+];
+```
+
+Beispiel mit mehreren Abschnitten:
+
 ```php
 // config/alerts.php
 return [
     'erfassung' => [
         'http_404_ignorieren' => ['entwickler/*', 'manifest.json'], // gilt zusätzlich zu http_404_scanner
         // 'http_404_scanner' => [],        // Scanner-Standard abschalten
-        'http_404_dringend' => ['impressum', 'datenschutz'], // statt ALERTS_404_DRINGEND
+        'http_404_dringend' => ['datenschutz'],             // zusätzlich zu Impressum und ALERTS_404_DRINGEND
         'http_404_sammelmail' => ['pfade' => 50],           // höchstens 50 Pfade in der Sammelmail (Standard 100)
     ],
     'kanaele' => [
@@ -264,7 +279,7 @@ Betreiber sie entfernt. Der Text im Postfach ist derselbe wie beim ntfy-Push (oh
 |---|---|---|---|
 | Exception (`Exception`) | Unbehandelte Exception, die Laravel meldet. `dontReport`-Exceptions (z.B. `ValidationException`, `HttpException`) bleiben außen vor. | `exception.<klasse>.<hash>` | Klassenname ohne Namespace |
 | Log (`Log`) | `Log::critical()`, `Log::alert()`, `Log::emergency()`. `error` und darunter lösen nichts aus. | In dieser Reihenfolge: gültiger `alert_key` im Kontext; Exception im Kontext (`exception`) → wie bei der Exception-Erfassung; sonst `log.<meldung-normalisiert>.<hash>` | Log-Meldung |
-| 404 dringend (`404`) | Antwort 404 auf einen Pfad aus `http_404_dringend` (`ALERTS_404_DRINGEND`), mit oder ohne Referer. Sofort, Betreff mit `[DRINGEND]`. Details: `Referer`, `IP`, `User-Agent`. | `404.<pfad>.<hash>` | „Seite nicht gefunden (404)“ |
+| 404 dringend (`404`) | Antwort 404 auf das Impressum oder einen Pfad aus `http_404_dringend` (`ALERTS_404_DRINGEND`), mit oder ohne Referer. Sofort, Betreff mit `[DRINGEND]`. Details: `Referer`, `IP`, `User-Agent`. | `404.<pfad>.<hash>` | „Seite nicht gefunden (404)“ |
 | 404-Sammelmail (`404`) | Alle übrigen 404 eines Tages, außer Pfaden aus `http_404_ignorieren` und `http_404_scanner`. Einmal täglich per Befehl `alerts:404-sammelmail` (siehe unten). | `404.sammelmeldung.<hash>` (je Tag, ohne Drosselung) | „404-Sammelmeldung TT.MM.JJJJ: n Pfade, m Aufrufe“ |
 | 403 (`403`) | Antwort 403 und ein angemeldeter Nutzer. Anonyme 403 werden ignoriert. Ohne Sammeln und ohne Ignorierlisten. Details: `IP`, `User-Agent`. | `403.<pfad>.<hash>` | „Zugriff verweigert (403)“ |
 | Port (`Meldung`) | Aufruf von `AlertReporter::melde()` | genau der übergebene Schlüssel | `titel` aus `Meldung` |
@@ -307,7 +322,8 @@ echte `/sitemap.xml` bleibt meldepflichtig), Source-Maps (`*.map`), `config.json
 (`administrator/*`, `plugins/system/*`, `language/*/*.ini`) und Livewire (`livewire/update`,
 `public/livewire/*`; `/livewire/livewire.js` bleibt meldepflichtig) sowie Konfig-Sonden im
 Wurzelpfad (`.vite/*`, `asset-manifest.json`, `env.js`, `env.json`, `runtime-config.js`,
-`runtime-config.json`, `firebase-config.json`, `.well-known/openid-configuration`).
+`runtime-config.json`, `firebase-config.json`, `.well-known/openid-configuration`, `openapi.json`,
+`appsettings.json`, `env-config.js`, `storage/logs/*`).
 Muster wie bei `http_404_ignorieren` (`Request::is()`, gegen den dekodierten Pfad: `/%2Eenv`
 gilt als `.env`). Gewöhnliche Seitenpfade wie `/wp-tipps` oder `/kontakt` trifft kein Muster.
 

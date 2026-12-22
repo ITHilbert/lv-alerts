@@ -6,6 +6,19 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## Unveröffentlicht
 
+## 3.0.0 – 2026-12-22
+
+### Geändert (Standardverhalten aller Apps, #4467)
+
+- Ein 404 auf das Impressum (`impressum`, `imprint`, `*/impressum`, `*/imprint`) geht ohne eigene Einstellung sofort mit `[DRINGEND]` raus.
+- `alerts.erfassung.http_404_dringend` in der `config/alerts.php` eines Projekts **ergänzt** den Standard, statt ihn zu ersetzen. `ALERTS_404_DRINGEND` kommt ebenfalls dazu. Alle anderen Listen ersetzt das Projekt weiterhin.
+- Scanner-Liste der 404-Erfassung erweitert, nur im Wurzelpfad: `openapi.json`, `appsettings.json`, `env-config.js`, `storage/logs/*`.
+
+### Upgrade
+
+- Composer-Bedingung auf `^3.0` heben (bei `dev-main` nichts zu tun). Von 1.x kommend gelten auch die Upgrade-Hinweise zu 2.0.0 (Cron `schedule:run`).
+- Weitere Rechtsseiten (Datenschutz, AGB, Widerruf, Barrierefreiheit) in `config/alerts.php` unter `erfassung.http_404_dringend` eintragen; Beispiel in der README.
+
 ## 2.0.1 – 2026-12-21
 
 ### Behoben

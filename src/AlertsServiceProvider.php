@@ -62,6 +62,7 @@ final class AlertsServiceProvider extends ServiceProvider
 
     /**
      * Paket-Standard unter die Projekt-Config legen: assoziative Arrays rekursiv, Listen ersetzt das Projekt vollständig.
+     * Ausnahme: `erfassung.http_404_dringend` ergänzt den Standard, damit das Impressum immer dringend bleibt.
      */
     private function fuehreConfigZusammen(): void
     {
@@ -69,7 +70,31 @@ final class AlertsServiceProvider extends ServiceProvider
         $config = $this->app['config'];
         $paket = require __DIR__.'/Config/alerts.php';
 
-        $config->set('alerts', $this->mische($paket, (array) $config->get('alerts', [])));
+        $alerts = $this->mische($paket, (array) $config->get('alerts', []));
+
+        if (is_array($alerts['erfassung'] ?? null)) {
+            $alerts['erfassung']['http_404_dringend'] = $this->ergaenze(
+                $paket['erfassung']['http_404_dringend'],
+                (array) ($alerts['erfassung']['http_404_dringend'] ?? []),
+            );
+        }
+
+        $config->set('alerts', $alerts);
+    }
+
+    /**
+     * @param  list<string>  $standard
+     * @param  array<array-key, mixed>  $projekt
+     * @return list<string>
+     */
+    private function ergaenze(array $standard, array $projekt): array
+    {
+        $eintraege = array_map(
+            static fn (string $eintrag): string => ltrim(trim($eintrag), '/'),
+            array_filter($projekt, 'is_string'),
+        );
+
+        return array_values(array_unique([...$standard, ...array_filter($eintraege, static fn (string $eintrag): bool => $eintrag !== '')]));
     }
 
     /**

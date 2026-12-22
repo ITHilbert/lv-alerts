@@ -16,7 +16,7 @@ Ergänzt die Konfiguration aus [grundgeruest](grundgeruest.md) und [404-rauschen
 
 ## Akzeptanzkriterien
 - **AK1 — Teil-Config im Projekt:** Gegeben das Projekt hat eine `config/alerts.php`, die nur einzelne Schlüssel setzt (z. B. nur `erfassung.http_404_ignorieren`) — Dann gelten diese Werte, und alle übrigen Schlüssel behalten den Paket-Standard, auch die im selben Abschnitt (z. B. `erfassung.exceptions`).
-- **AK2 — Listen werden ersetzt:** Gegeben ein Wert im Projekt ist eine Liste (z. B. `erfassung.http_404_ignorieren` oder eine Kanalliste aus AK3) — Dann ersetzt sie die Liste des Pakets vollständig; Einträge werden nicht nach Position zusammengeführt.
+- **AK2 — Listen werden ersetzt:** Gegeben ein Wert im Projekt ist eine Liste (z. B. `erfassung.http_404_ignorieren` oder eine Kanalliste aus AK3) — Dann ersetzt sie die Liste des Pakets vollständig; Einträge werden nicht nach Position zusammengeführt. Ausnahme: `erfassung.http_404_dringend` ergänzt den Paket-Standard (Host-Spec `features/alerts/404-sammelmail.md` AK21, #4467).
 - **AK3 — Kanäle je Quelle:** Gegeben `alerts.kanaele.<quelle>` ist eine Liste von Kanälen (`mail`, `telegram`) für eine der Quellen `exception`, `log`, `meldung`, `404`, `403` — Wenn ein Alert dieser Quelle verschickt wird — Dann geht er nur über die Kanäle dieser Liste, die zugleich in `alerts.channels` aktiv und eingerichtet sind.
 - **AK4 — Standard unverändert:** Gegeben für eine Quelle ist in `alerts.kanaele` nichts gesetzt — Dann geht der Alert wie bisher über alle aktiven Kanäle aus `alerts.channels`.
 - **AK5 — Leere Liste:** Gegeben `alerts.kanaele.<quelle>` ist eine leere Liste — Dann wird für diese Quelle über keinen Kanal versendet.
