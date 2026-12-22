@@ -6,7 +6,7 @@ Diskussion: [alerts.md](../../notizen/diskussionen/alerts.md)
 ## Zweck
 Das Paket `ithilbert/alerts` (Namespace `ITHilbert\Alerts`) erfasst in jedem Projekt Störungen und meldet sie per Mail und Telegram (weitere Kanäle: [push-kanaele](push-kanaele.md)). Wiederholungen werden gedrosselt; nach der Behebung gibt der Entwickler die Meldung per Befehl oder signiertem Link wieder frei.
 
-Ergänzt durch [404-rauschen](404-rauschen.md) (AK5), [mail-links](mail-links.md) (AK14), [projekt-config](projekt-config.md), [empfaenger-je-quelle](empfaenger-je-quelle.md), [push-kanaele](push-kanaele.md) (AK13), [drossel-ersatz](drossel-ersatz.md) (AK8, AK9).
+Ergänzt durch [404-rauschen](404-rauschen.md) (AK5), [mail-links](mail-links.md) (AK14), [projekt-config](projekt-config.md), [empfaenger-je-quelle](empfaenger-je-quelle.md), [push-kanaele](push-kanaele.md) (AK13), [drossel-ersatz](drossel-ersatz.md) (AK8, AK9), [versand-nach-antwort](versand-nach-antwort.md) (AK15, AK16).
 
 ## Regeln
 - Cache nicht erreichbar → Meldung wird ohne Sperre verschickt, Fehler auf `warning` geloggt.
@@ -37,8 +37,8 @@ Ergänzt durch [404-rauschen](404-rauschen.md) (AK5), [mail-links](mail-links.md
 ### Versand
 - **AK13 — Kanäle:** `ALERTS_CHANNELS` (kommagetrennt, `mail`, `telegram`) bestimmt die aktiven Kanäle. Mail an `ALERTS_MAIL_TO` (kommagetrennt), optional über `ALERTS_MAILER`. Telegram an `ALERTS_TELEGRAM_CHAT_ID` mit `ALERTS_TELEGRAM_BOT_TOKEN`. Kanal ohne Konfiguration wird übersprungen.
 - **AK14 — Inhalt:** Projektname (`APP_NAME`), Umgebung, URL ohne Query-String, Quelle (Port/Exception/Log/404/403), Titel, Fingerabdruck, Zeitpunkt, Anzahl Wiederholungen, Freigabe-Link. In Telegram gilt für die URL AK20. Ort (Datei:Zeile) immer. Fehlertext pro Kanal schaltbar: `ALERTS_MAIL_FEHLERTEXT` (Standard `true`), `ALERTS_TELEGRAM_FEHLERTEXT` (Standard `false`). Keine Secrets, keine Nutzerdaten.
-- **AK15 — Synchron:** Versand erfolgt synchron, Telegram mit Timeout ≤ 5 s.
-- **AK16 — Seite bleibt heil:** Schlägt ein Kanal fehl, wird das auf `warning` geloggt (Bot-Token nie im Log), der andere Kanal wird trotzdem bedient, die Sperre bleibt gesetzt, die Anfrage verhält sich wie ohne Meldung.
+- **AK15 — Ohne Queue:** Versand läuft im selben Prozess ohne Queue, bei Web-Anfragen nach der Antwort ([versand-nach-antwort](versand-nach-antwort.md)), Telegram mit Timeout ≤ 5 s. *Geändert 2026-12-22 (#4620).*
+- **AK16 — Seite bleibt heil:** Schlägt ein Kanal fehl, wird das auf `warning` geloggt (Bot-Token nie im Log), der andere Kanal wird trotzdem bedient, die Sperre bleibt gesetzt, die Anfrage verhält sich wie ohne Meldung. Scheitern alle Kanäle: [versand-nach-antwort](versand-nach-antwort.md) AK5.
 - **AK17 — Keine Schleife:** Fehler innerhalb des Alert-Packages lösen keine neue Meldung aus (Wiedereintritts-Schutz).
 - **AK18 — Abschaltbar:** `ALERTS_ENABLED=false` → keine Erfassung, kein Versand. Ebenso bei `0`, `off`, `no` (Wertung wie `filter_var(…, FILTER_VALIDATE_BOOL)`), für Erfassung und Versand gleich; `true`, `1`, `on`, `yes` oder nicht gesetzt → aktiv. Dieselbe Wertung gilt für alle Bool-Schalter der Config (`ALERTS_EXCEPTIONS`, `ALERTS_LOG`, `ALERTS_HTTP_404`, `ALERTS_HTTP_403`, `ALERTS_MAIL_FEHLERTEXT`, `ALERTS_TELEGRAM_FEHLERTEXT`). *Ergänzt 2026-10-31 (Dashboard #91).*
 - **AK19 — Vorlagen:** Mail- und Telegram-Vorlage per `vendor:publish --tag=alerts-views` überschreibbar. Bestätigungsseite ohne externe Assets (DSGVO).
