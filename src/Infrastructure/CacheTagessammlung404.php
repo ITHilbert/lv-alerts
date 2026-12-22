@@ -28,8 +28,6 @@ final class CacheTagessammlung404 implements Tagessammlung404
 
     private const MAX_JE_PFAD = 3;
 
-    private const AUFBEWAHRUNG_TAGE = 3;
-
     private const UNLESBAR = 'nicht lesbar';
 
     public function __construct(
@@ -55,7 +53,7 @@ final class CacheTagessammlung404 implements Tagessammlung404
                     $stand['pfade'] = $pfade;
                 }
 
-                $cache->put($schluessel, $stand, $tag->startOfDay()->addDays(self::AUFBEWAHRUNG_TAGE + 1));
+                $cache->put($schluessel, $stand, $this->ablauf($tag));
             });
         });
     }
@@ -81,6 +79,52 @@ final class CacheTagessammlung404 implements Tagessammlung404
         });
 
         return $this->tagesstand($stand);
+    }
+
+    public function legeZurueck(CarbonImmutable $tag, Tagesstand404 $stand): void
+    {
+        $this->sicher(function () use ($tag, $stand): void {
+            $cache = $this->cache();
+            $schluessel = $this->schluessel($tag);
+
+            CacheSperre::exklusiv($cache, $schluessel.'-sperre', function () use ($cache, $schluessel, $tag, $stand): void {
+                $roh = $this->roh($cache, $schluessel);
+                $roh['ohne_pfad'] += $stand->nichtGemerkteAufrufe;
+
+                foreach ($stand->pfade as $pfad) {
+                    if (! isset($roh['pfade'][$pfad->pfad]) && count($roh['pfade']) >= self::MAX_PFADE) {
+                        $roh['ohne_pfad'] += $pfad->aufrufe;
+                    } else {
+                        $roh['pfade'][$pfad->pfad] = $this->zusammengefuehrt($pfad, $roh['pfade'][$pfad->pfad] ?? null);
+                    }
+                }
+
+                $cache->put($schluessel, $roh, $this->ablauf($tag));
+            });
+        });
+    }
+
+    /**
+     * @param  array{n: int, eigen: bool, referer: list<string|null>, quellen: list<string>}|null  $eintrag
+     * @return array{n: int, eigen: bool, referer: list<string|null>, quellen: list<string>}
+     */
+    private function zusammengefuehrt(SammelPfad404 $pfad, ?array $eintrag): array
+    {
+        $eintrag ??= ['n' => 0, 'eigen' => false, 'referer' => [], 'quellen' => []];
+        $referer = array_values(array_unique([...$pfad->referer, ...$eintrag['referer']], SORT_REGULAR));
+        $quellen = array_values(array_unique([...$pfad->quellen, ...array_map($this->entschluesselt(...), $eintrag['quellen'])]));
+
+        return [
+            'n' => $pfad->aufrufe + $eintrag['n'],
+            'eigen' => $pfad->eigenerToterLink || $eintrag['eigen'],
+            'referer' => array_slice($referer, 0, self::MAX_JE_PFAD),
+            'quellen' => array_map($this->encrypter->encryptString(...), array_slice($quellen, 0, self::MAX_JE_PFAD)),
+        ];
+    }
+
+    private function ablauf(CarbonImmutable $tag): CarbonImmutable
+    {
+        return $tag->startOfDay()->addDays(self::AUFBEWAHRUNG_TAGE + 1);
     }
 
     /** @param array{ohne_pfad: int, pfade: array<string, array{n: int, eigen: bool, referer: list<string|null>, quellen: list<string>}>} $stand */

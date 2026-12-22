@@ -6,6 +6,13 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## Unveröffentlicht
 
+## 3.0.1 – 2026-12-22
+
+### Behoben
+
+- 404-Sammelmail (#4498): Scheitert der Versand auf allen Kanälen, endet `alerts:404-sammelmail` mit Exit-Code 1 statt „Verschickt“ zu melden, und die Tagessammlung bleibt erhalten. Der tägliche Lauf holt nicht verschickte Tage nach, je Tag eine Mail. Die Aufbewahrung (höchstens 3 Tage nach dem Tag) verlängert sich nicht; abgelaufene Sammlungen löscht der Lauf auch in den Cache-Stores `file` und `database`.
+- Ports: `Tagessammlung404` um `legeZurueck()` ergänzt; `AlertVersand::sende()` wirft `VersandGescheitert`, wenn alle versuchten Kanäle scheitern.
+
 ## 3.0.0 – 2026-12-22
 
 ### Geändert (Standardverhalten aller Apps, #4467)

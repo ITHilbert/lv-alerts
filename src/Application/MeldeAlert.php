@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Config\Repository;
 use ITHilbert\Alerts\Domain\Alert;
 use ITHilbert\Alerts\Domain\Vorfall;
+use ITHilbert\Alerts\Exceptions\VersandGescheitert;
 use Psr\Log\LoggerInterface;
 
 final class MeldeAlert
@@ -38,6 +39,8 @@ final class MeldeAlert
             if ($wiederholungen !== null) {
                 $this->versand->sende($this->baue($vorfall, $wiederholungen));
             }
+        } catch (VersandGescheitert) {
+            // Jeder Kanalfehler steht schon im Log; eine Meldung darf die Anfrage nie stören.
         } catch (\Throwable $e) {
             $this->logger->warning('Alerts: Meldung konnte nicht verarbeitet werden ('.$e::class.').');
         } finally {

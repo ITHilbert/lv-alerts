@@ -9,6 +9,7 @@ use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Notifications\AnonymousNotifiable;
 use ITHilbert\Alerts\Application\AlertVersand;
 use ITHilbert\Alerts\Domain\Alert;
+use ITHilbert\Alerts\Exceptions\VersandGescheitert;
 use ITHilbert\Alerts\Infrastructure\Notification\AlertNotification;
 use ITHilbert\Alerts\Infrastructure\Notification\DatenbankChannel;
 use ITHilbert\Alerts\Infrastructure\Notification\NtfyChannel;
@@ -27,15 +28,23 @@ final class NotificationVersand implements AlertVersand
 
     public function sende(Alert $alert): void
     {
-        foreach ($this->empfaenger($alert) as $kanal => $notifiable) {
+        $empfaenger = $this->empfaenger($alert);
+        $gescheitert = [];
+
+        foreach ($empfaenger as $kanal => $notifiable) {
             try {
                 $this->dispatcher->sendNow($notifiable, new AlertNotification($alert, $kanal));
             } catch (\Throwable $e) {
+                $gescheitert[] = $kanal;
                 $this->logger->warning(
                     'Alerts: Versand über Kanal "'.$kanal.'" fehlgeschlagen: '
                     .SichereFehlerbeschreibung::von($e, ...$this->geheimnisse()),
                 );
             }
+        }
+
+        if ($gescheitert !== [] && count($gescheitert) === count($empfaenger)) {
+            throw VersandGescheitert::ueber($gescheitert);
         }
     }
 
