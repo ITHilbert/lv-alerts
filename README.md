@@ -493,14 +493,18 @@ mit `exit` oder einem fatalen Fehler, verschickt das Package am Ende des PHP-Pro
 - Der PHP-Prozess bleibt bis zum Ende des Versands belegt. Dauert er regelmäßig lange, liegt das am
   Mailserver; ein `timeout` am SMTP-Mailer in `config/mail.php` begrenzt es.
 - Die Antwort ist vorher vollständig beim Besucher, wenn PHP über FPM, FrankenPHP oder LiteSpeed läuft. Bei
-  `mod_php` ist der Inhalt gesendet, die Verbindung kann aber bis zum Ende des Versands offen bleiben.
+  `mod_php` kann die Verbindung bis zum Ende des Versands offen bleiben.
 
 **Nachversand:** Scheitern alle Kanäle, legt das Package die Meldung verschlüsselt im Cache-Store
 der Drosselung ab. Sie geht mit dem ursprünglichen Zeitpunkt raus:
 
 - alle 5 Minuten über den Scheduler (`php artisan alerts:nachversand`, startet nur, wenn etwas
-  abgelegt ist) und
+  fällig ist) und
 - nach der nächsten erfolgreich verschickten Meldung, also auch ohne Cron.
+
+Scheitert auch der Nachversand, wartet die Meldung 10, 20, 40 Minuten und so weiter, höchstens
+6 Stunden, und hält jüngere nicht auf. Nimmt der Mailserver an, antwortet aber erst nach dem
+`timeout`, kann eine Meldung mehrfach ankommen.
 
 Abgelegt bleiben höchstens 50 Meldungen, jede höchstens 3 Tage ab dem Vorfall. Kommt eine Meldung
 über mindestens einen Kanal an, gilt sie als zugestellt. `php artisan cache:clear` löscht auch
