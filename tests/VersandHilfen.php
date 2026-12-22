@@ -13,9 +13,13 @@ use Illuminate\Support\Facades\Log;
 use ITHilbert\Alerts\Contracts\AlertReporter;
 use ITHilbert\Alerts\Domain\Meldung;
 use ITHilbert\Alerts\Tests\Fakes\SchaltbarerTransport;
+use Monolog\Handler\AbstractProcessingHandler;
+use Monolog\Logger;
+use Monolog\LogRecord;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mime\Email;
+use UnexpectedValueException;
 
 /**
  * Hilfen für Versand nach der Antwort und Nachversand (versand-nach-antwort, #4620).
@@ -78,6 +82,35 @@ trait VersandHilfen
     protected function kanalReparieren(): void
     {
         $this->kanal->beimVersand = null;
+    }
+
+    /** Jeder Log-Eintrag wirft, wie bei voller Platte. */
+    protected function logStoeren(): void
+    {
+        config([
+            'logging.channels.gestoert' => [
+                'driver' => 'custom',
+                'via' => static fn (): Logger => new Logger('gestoert', [new class extends AbstractProcessingHandler
+                {
+                    protected function write(LogRecord $record): void
+                    {
+                        throw new UnexpectedValueException('Log nicht schreibbar');
+                    }
+                }]),
+            ],
+            'logging.default' => 'gestoert',
+        ]);
+
+        try {
+            Log::info('Gegenprobe');
+            $this->fail('Das Log sollte gestört sein.');
+        } catch (UnexpectedValueException) {
+        }
+    }
+
+    protected function logReparieren(): void
+    {
+        config(['logging.default' => 'null']);
     }
 
     /** Legt je Schlüssel eine gescheiterte Meldung an; der Kanal geht danach wieder. */

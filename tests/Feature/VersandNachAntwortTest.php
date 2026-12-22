@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace ITHilbert\Alerts\Tests\Feature;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use ITHilbert\Alerts\Tests\Fakes\MeldenderJob;
 use ITHilbert\Alerts\Tests\TestCase;
@@ -18,7 +21,7 @@ use RuntimeException;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 
-/** versand-nach-antwort AK1–AK4, AK9 (#4620): In der Web-Anfrage geht die Meldung erst nach der Antwort raus. */
+/** versand-nach-antwort AK1–AK4, AK9, AK11 (#4620): In der Web-Anfrage geht die Meldung erst nach der Antwort raus. */
 final class VersandNachAntwortTest extends TestCase
 {
     use VersandHilfen;
@@ -125,6 +128,34 @@ final class VersandNachAntwortTest extends TestCase
         $this->assertSame(1, $beimRuecksprung);
     }
 
+    // AK2: Prozess bearbeitet intern eine Anfrage; gemessen wird in der Route, direkt nach dem Rücksprung
+    public function test_ak2_interne_anfrage_in_der_konsole_verschickt_sofort(): void
+    {
+        $this->umgebung('production');
+        Route::get('/messen', function (): string {
+            $this->melde('intern');
+
+            return 'verschickt: '.count($this->mails('schaltbar'));
+        });
+
+        $antwort = $this->app->make(Kernel::class)->handle(Request::create('http://localhost/messen'));
+
+        $this->assertSame('verschickt: 1', $antwort->getContent());
+    }
+
+    // AK2: nach Route::dispatch() feuert kein RequestHandled, die Anfrage gilt dem Paket weiter als laufend
+    public function test_ak2_meldung_nach_route_dispatch_in_der_konsole_geht_sofort_raus(): void
+    {
+        $this->umgebung('local');
+
+        Route::get('/intern', static fn (): string => 'ok'); // ohne Gruppe „web“, die erst der HTTP-Kernel anlegt
+
+        $this->assertSame('ok', Route::dispatch(Request::create('http://localhost/intern'))->getContent());
+        $this->melde('danach');
+
+        $this->assertSame(['danach'], $this->zugestellt());
+    }
+
     // ── AK3 ──────────────────────────────────────────────────────────────────
 
     // AK3
@@ -144,6 +175,15 @@ final class VersandNachAntwortTest extends TestCase
         $this->assertSame('anfrage-ende', $zeilen[0] ?? null);
         $this->assertCount(1, array_keys($zeilen, 'versand:[Testprojekt] Vor dem Abbruch', true));
         $this->assertStringNotContainsString('antwort-fertig', implode("\n", $zeilen), 'Der Fehler war nicht fatal.');
+    }
+
+    // AK3: nur die Meldung, deren Versand den Prozess abbricht, ist verloren
+    public function test_ak3_abbruch_im_ersten_versand_verliert_die_uebrigen_nicht(): void
+    {
+        $this->assertSame(
+            ['anfrage-ende', 'abbruch:[Testprojekt] Vor dem Abbruch', 'versand:[Testprojekt] Zweite', 'versand:[Testprojekt] Dritte'],
+            $this->eigenerProzess('exit-im-versand'),
+        );
     }
 
     // ── AK4 ──────────────────────────────────────────────────────────────────
@@ -181,6 +221,72 @@ final class VersandNachAntwortTest extends TestCase
         $this->kanalReparieren();
         Log::critical('Kritisch während des Versands');
         $this->assertCount(2, $this->zugestellt());
+    }
+
+    // ── AK11 ─────────────────────────────────────────────────────────────────
+
+    /** @return array<string, array{bool}> */
+    public static function eingaenge(): array
+    {
+        return ['Web-Anfrage' => [true], 'Konsole' => [false]];
+    }
+
+    // AK11
+    #[DataProvider('eingaenge')]
+    public function test_ak11_kanal_und_log_gestoert_meldung_wird_trotzdem_abgelegt(bool $web): void
+    {
+        $this->kanalStoeren();
+        $this->logStoeren();
+
+        $web ? $this->get('/melden?key=a')->assertOk() : $this->melde('a');
+        $this->assertCount(1, $this->kanal->versuche);
+
+        $this->logReparieren();
+        $this->kanalReparieren();
+        $this->assertSame(0, $this->nachversand());
+        $this->assertSame(['a'], $this->zugestellt());
+    }
+
+    // AK11
+    public function test_ak11_kanal_und_log_beim_nachversand_gestoert_meldung_wird_zurueckgelegt(): void
+    {
+        $this->scheitern('a');
+        $this->kanalStoeren();
+        $this->logStoeren();
+
+        $this->assertSame(1, $this->nachversand());
+        $this->assertCount(2, $this->kanal->versuche);
+
+        $this->logReparieren();
+        $this->kanalReparieren();
+        $this->travel(11)->minutes();
+        $this->assertSame(0, $this->nachversand());
+        $this->assertSame(['a'], $this->zugestellt());
+    }
+
+    // AK11: das gestörte Log darf den zweiten Kanal nicht verhindern; zugestellt heißt nicht abgelegt
+    public function test_ak11_gestoertes_log_haelt_den_zweiten_kanal_nicht_auf(): void
+    {
+        config(['alerts.channels' => 'mail,telegram']);
+        $this->kanalStoeren();
+        $this->logStoeren();
+
+        $this->melde('a');
+        $this->assertCount(1, $this->kanal->versuche);
+        $this->assertCount(1, $this->telegramAnfragen());
+
+        $this->logReparieren();
+        $this->kanalReparieren();
+        $this->nachversand();
+        $this->assertSame([], $this->zugestellt());
+    }
+
+    /** Konsole außerhalb der Testumgebung, wie ein Befehl oder Worker im Betrieb. */
+    private function umgebung(string $name): void
+    {
+        $this->app['env'] = $name;
+        config(['app.env' => $name]);
+        $this->assertTrue($this->app->runningInConsole());
     }
 
     /** @return list<string> Protokoll des Prozesses, siehe tests/Fakes/web-anfrage.php */

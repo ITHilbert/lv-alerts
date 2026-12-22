@@ -200,6 +200,7 @@ final class NachversandTest extends TestCase
         $this->assertCount(3 + 2, $this->kanal->versuche, 'Nach dem Fehlschlag darf „c“ nicht versucht werden.');
 
         $this->kanalReparieren();
+        $this->travel(11)->minutes(); // Wartezeit nach dem gescheiterten Nachversand
         $this->assertSame(0, $this->nachversand());
         $this->assertSame(['a', 'b', 'c'], $this->zugestellt());
     }
@@ -263,6 +264,7 @@ final class NachversandTest extends TestCase
         $this->assertCount(3, $this->kanal->versuche, 'Das Nachholen soll versucht worden sein.');
 
         $this->kanalReparieren();
+        $this->travel(11)->minutes(); // Wartezeit nach dem gescheiterten Nachversand
         $this->assertSame(0, $this->nachversand());
         $this->assertSame(['neu', 'alt'], $this->zugestellt());
     }
@@ -368,7 +370,7 @@ final class NachversandTest extends TestCase
         $this->logs = [];
         $this->scheitern('neuer.key');
 
-        $this->nachversand();
+        $this->assertSame(0, $this->nachversand());
         $this->assertSame(['neuer.key'], $this->zugestellt());
         $this->assertNotSame([], $this->eigeneWarnungen());
 
@@ -393,6 +395,7 @@ final class NachversandTest extends TestCase
         $this->assertStringContainsString('Kritisch beim Nachversand', $this->logText());
 
         $this->kanalReparieren();
+        $this->travel(11)->minutes(); // Wartezeit nach dem gescheiterten Nachversand
         $this->assertSame(0, $this->nachversand());
         $this->assertSame(['a'], $this->zugestellt());
 
