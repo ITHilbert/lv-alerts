@@ -62,6 +62,11 @@ final class SchalterLesenTest extends TestCase
 
                 return null;
             }
+
+            public function urlMuster(): ?string
+            {
+                return null;
+            }
         };
         $this->app->instance(AktuelleAnfrage::class, $this->anfrageZaehler);
 
