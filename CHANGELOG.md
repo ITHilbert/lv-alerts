@@ -6,6 +6,16 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## Unveröffentlicht
 
+## 3.0.3 – 2026-12-22
+
+### Behoben
+
+- 403-Meldungen (#4564): Telegram nennt bei Routen mit Parametern das Routen-Muster statt der Adresse, und der lesbare Teil des Fingerabdrucks ist ebenfalls das Muster. Bisher standen Parameterwerte in Telegram, ntfy, Postfach und Freigabe-Link. Die volle Adresse steht weiter in der Mail.
+
+### Upgrade
+
+- Fingerabdrücke von 403 auf Routen mit Parametern ändern sich einmalig; laufende Sperren und Freigabe-Links dazu greifen danach nicht mehr.
+
 ## 3.0.2 – 2026-12-22
 
 ### Behoben

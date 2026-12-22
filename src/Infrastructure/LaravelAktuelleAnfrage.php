@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ITHilbert\Alerts\Infrastructure;
 
-use Illuminate\Routing\Route;
 use ITHilbert\Alerts\Application\AktuelleAnfrage;
+use ITHilbert\Alerts\Erfassung\Adressmuster;
 
 final class LaravelAktuelleAnfrage implements AktuelleAnfrage
 {
@@ -19,12 +19,7 @@ final class LaravelAktuelleAnfrage implements AktuelleAnfrage
     public function urlMuster(): ?string
     {
         $anfrage = $this->halter->anfrage();
-        $route = $anfrage?->route();
 
-        if ($anfrage === null || ! $route instanceof Route) {
-            return null;
-        }
-
-        return str_contains($route->uri(), '{') ? $anfrage->root().'/'.ltrim($route->uri(), '/') : $anfrage->url();
+        return $anfrage === null ? null : Adressmuster::url($anfrage);
     }
 }

@@ -41,15 +41,16 @@ final class StatusErfasser
 
     private function meldeVerboten(Request $request): void
     {
+        // Lesbar ist nur das Muster; der Hash kommt aus dem Pfad, damit jede Seite für sich gedrosselt wird.
         $pfad = $request->getPathInfo();
 
         $this->meldeAlert->ausfuehren(new Vorfall(
-            fingerabdruck: Fingerabdruck::abgeleitet(AlertQuelle::Verboten->value, $pfad, $pfad),
+            fingerabdruck: Fingerabdruck::abgeleitet(AlertQuelle::Verboten->value, Adressmuster::pfad($request) ?? '', $pfad),
             quelle: AlertQuelle::Verboten,
             titel: 'Zugriff verweigert (403)',
             url: $request->url(),
             details: $this->herkunft($request)->details(),
-            urlMuster: $request->url(),
+            urlMuster: Adressmuster::url($request),
         ));
     }
 
