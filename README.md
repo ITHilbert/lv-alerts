@@ -509,7 +509,9 @@ Datenschutz-Hinweise:
   Daten an Telegram übertragen werden dürfen.
 - `details` in `Meldung` landen unverändert in Mail und Telegram. Dort keine personenbezogenen
   Daten übergeben.
-- Die URL in der Nachricht enthält keinen Query-String.
+- Die URL in der Nachricht enthält keinen Query-String. An Telegram geht bei Exceptions, Logs und
+  Meldungen über den Port statt der Parameterwerte das Routen-Muster, z.B. `/kunden/{kunde}`; ohne
+  gefundene Route fehlt die Zeile. Die volle Adresse steht nur in der Mail.
 
 ## Vorlagen überschreiben
 

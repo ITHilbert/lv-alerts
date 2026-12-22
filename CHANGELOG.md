@@ -6,6 +6,17 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## Unveröffentlicht
 
+## 3.0.2 – 2026-12-22
+
+### Behoben
+
+- Telegram (#4555): Exceptions, Logs und Meldungen über den Port nennen bei Routen mit Parametern das Routen-Muster (`/kontaktformular/file/{hash}/{name}/{id}`) statt der Adresse. Bisher standen Dateinamen und nutzbare Download-Links in der Nachricht. Die volle Adresse steht weiter in der Mail; Routen ohne Parameter ändern sich nicht.
+- Port `AktuelleAnfrage` um `urlMuster()` ergänzt, `Vorfall` um `urlMuster`.
+
+### Upgrade
+
+- Nur bei veröffentlichter Telegram-Vorlage (`resources/views/vendor/alerts/telegram/alert.blade.php`): `$alert->vorfall->url` durch `$alert->vorfall->urlMuster` ersetzen.
+
 ## 3.0.1 – 2026-12-22
 
 ### Behoben

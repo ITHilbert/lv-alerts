@@ -74,6 +74,7 @@ final class NichtGefundenErfasser
             url: $request->url(),
             details: [...($referer !== null ? ['Referer' => $referer] : []), ...$herkunft->details()],
             dringend: true,
+            urlMuster: $request->url(),
         ));
     }
 
