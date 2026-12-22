@@ -484,6 +484,28 @@ Gültigkeit ohne Anmeldung aufheben. Deshalb nur an eigene Empfänger senden.
 Die Bestätigungsseite und die Erfolgsseite laden keine externen Assets, Schriften oder Skripte
 (DSGVO).
 
+## Versand und Nachversand
+
+**Web-Anfrage:** Der Besucher bekommt zuerst seine Antwort, danach laufen Sperre und Versand. Das
+gilt für alle Quellen. Zeitpunkt und Adresse in der Meldung stammen vom Vorfall. Endet die Anfrage
+mit `exit` oder einem fatalen Fehler, verschickt das Package am Ende des PHP-Prozesses.
+
+- Der PHP-Prozess bleibt bis zum Ende des Versands belegt. Dauert er regelmäßig lange, liegt das am
+  Mailserver; ein `timeout` am SMTP-Mailer in `config/mail.php` begrenzt es.
+- Die Antwort ist vorher vollständig beim Besucher, wenn PHP über FPM, FrankenPHP oder LiteSpeed läuft. Bei
+  `mod_php` ist der Inhalt gesendet, die Verbindung kann aber bis zum Ende des Versands offen bleiben.
+
+**Nachversand:** Scheitern alle Kanäle, legt das Package die Meldung verschlüsselt im Cache-Store
+der Drosselung ab. Sie geht mit dem ursprünglichen Zeitpunkt raus:
+
+- alle 5 Minuten über den Scheduler (`php artisan alerts:nachversand`, startet nur, wenn etwas
+  abgelegt ist) und
+- nach der nächsten erfolgreich verschickten Meldung, also auch ohne Cron.
+
+Abgelegt bleiben höchstens 50 Meldungen, jede höchstens 3 Tage ab dem Vorfall. Kommt eine Meldung
+über mindestens einen Kanal an, gilt sie als zugestellt. `php artisan cache:clear` löscht auch
+Abgelegtes. Bricht der PHP-Prozess mitten im Versand ab, ist diese eine Meldung verloren.
+
 ## Fehlertext je Kanal und Datenschutz
 
 Der Fehlertext ist die technische Meldung einer Exception oder der Parameter `fehlertext` aus
@@ -541,9 +563,10 @@ vendor/bin/phpunit
 
 ## Hinweise
 
-- **Versand ist synchron.** Mail und Telegram werden direkt im Request oder Befehl verschickt.
-  Ein Queue-Worker ist nicht nötig. Der Grund: Fällt der Worker aus, bliebe sonst genau die
-  Meldung aus, die den Ausfall anzeigen soll. Telegram und ntfy haben einen knappen Timeout (5 s).
+- **Kein Queue-Worker nötig.** Der Versand läuft im selben PHP-Prozess. Der Grund: Fällt der
+  Worker aus, bliebe sonst genau die Meldung aus, die den Ausfall anzeigen soll. In einer
+  Web-Anfrage wird erst nach der Antwort verschickt (siehe „Versand und Nachversand“), in Befehl,
+  Scheduler und Queue-Worker sofort. Telegram und ntfy haben einen knappen Timeout (5 s).
 - Die Abschaltung über `ALERTS_ENABLED=false` wirkt auf Erfassung und Versand.
 - Eigene Kanäle (z.B. Slack) sind nicht enthalten. Sie lassen sich später als zusätzliche
   Notification-Kanäle ergänzen, ohne den Port zu ändern.

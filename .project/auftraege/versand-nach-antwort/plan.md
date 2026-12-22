@@ -1,5 +1,5 @@
 # Versand nach der Antwort (#4620)
-Stand: Tests rot (27 von 30), nächster Schritt T1 Umsetzung
+Stand: umgesetzt, 620 Tests grün, nächster Schritt Abschluss
 
 ## Gehört in ein Paket für alle?
 Nutzer: 20 Apps (composer.lock). a) Alle betroffen, der Versand hält überall die Antwort auf. b) Inhalt, Kanäle, Sperre und Config bleiben; nur der Zeitpunkt des Versands ändert sich, dazu ein Scheduler-Eintrag, der ohne Abgelegtes nichts startet. c) Kein Schalter nötig, niemand braucht das Warten. Entscheidung: allgemein im Paket, Minor-Version.
@@ -14,5 +14,5 @@ Der Zeitpunkt der Meldung entsteht direkt vor dem Versand (`MeldeAlert::baue`), 
 - UseCase `Application\VersendeNachversand`, Befehl `alerts:nachversand`, Scheduler `everyFiveMinutes()->when(nicht leer)->withoutOverlapping()`.
 
 Bestehende Tests: tests/Feature/DrosselungTest.php, DrosselErsatzTest.php, Http404DringendTest.php, HttpStatusErfassungTest.php, ExceptionErfassungTest.php, LogErfassungTest.php, PortTest.php, SammelmailVersandfehlerTest.php
-- [ ] T1 (AK1–AK10) [senior] — Tests: tests/Feature/VersandNachAntwortTest.php, tests/Feature/NachversandTest.php
-- [ ] T2 README, CHANGELOG
+- [x] T1 (AK1–AK10) [senior] — Tests: tests/Feature/VersandNachAntwortTest.php, tests/Feature/NachversandTest.php
+- [x] T2 README, CHANGELOG

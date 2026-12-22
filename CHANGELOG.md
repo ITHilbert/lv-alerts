@@ -6,6 +6,18 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## Unveröffentlicht
 
+### Hinzugefügt
+
+- Nachversand (#4620): Scheitern alle Kanäle, bleibt die Meldung verschlüsselt abgelegt und wird nachgeschickt, alle 5 Minuten über den Scheduler (`alerts:nachversand`) und nach der nächsten erfolgreichen Meldung. Höchstens 50 Meldungen, je 3 Tage. Bisher war sie verloren.
+
+### Behoben
+
+- Der Besucher wartet nicht mehr auf den Versand (#4620): In Web-Anfragen gehen Meldungen erst nach der Antwort raus. Bisher hielt ein langsamer Mailserver zum Beispiel eine 404-Seite 10 Sekunden auf. Befehle, Scheduler und Queue-Worker verschicken weiter sofort.
+
+### Upgrade
+
+- Nur bei eigenen Tests, die den HTTP-Kernel direkt aufrufen: Die Meldung ist erst nach `terminate()` verschickt. `$this->get()` und die übrigen Testhelfer rufen das selbst auf.
+
 ## 3.0.3 – 2026-12-22
 
 ### Behoben

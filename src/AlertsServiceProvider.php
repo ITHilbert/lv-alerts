@@ -17,11 +17,16 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use ITHilbert\Alerts\Application\AktuelleAnfrage;
 use ITHilbert\Alerts\Application\AlertVersand;
+use ITHilbert\Alerts\Application\Aufschub;
 use ITHilbert\Alerts\Application\Drosselung;
 use ITHilbert\Alerts\Application\FreigabeLinks;
 use ITHilbert\Alerts\Application\MeldeAlert;
+use ITHilbert\Alerts\Application\Nachversandablage;
 use ITHilbert\Alerts\Application\StandardAlertReporter;
 use ITHilbert\Alerts\Application\Tagessammlung404;
+use ITHilbert\Alerts\Application\Versandschutz;
+use ITHilbert\Alerts\Application\VersendeNachversand;
+use ITHilbert\Alerts\Console\NachversandCommand;
 use ITHilbert\Alerts\Console\ResetCommand;
 use ITHilbert\Alerts\Console\Sammelmail404Command;
 use ITHilbert\Alerts\Contracts\AlertReporter;
@@ -31,9 +36,11 @@ use ITHilbert\Alerts\Erfassung\LogErfasser;
 use ITHilbert\Alerts\Erfassung\StatusErfasser;
 use ITHilbert\Alerts\Infrastructure\AnfrageHalter;
 use ITHilbert\Alerts\Infrastructure\CacheDrosselung;
+use ITHilbert\Alerts\Infrastructure\CacheNachversandablage;
 use ITHilbert\Alerts\Infrastructure\CacheTagessammlung404;
 use ITHilbert\Alerts\Infrastructure\Datenbank\DatenbankPostfach;
 use ITHilbert\Alerts\Infrastructure\LaravelAktuelleAnfrage;
+use ITHilbert\Alerts\Infrastructure\NachAntwort;
 use ITHilbert\Alerts\Infrastructure\NotificationVersand;
 use ITHilbert\Alerts\Infrastructure\SignierteFreigabeLinks;
 
@@ -44,12 +51,19 @@ final class AlertsServiceProvider extends ServiceProvider
 
     private const SAMMELMAIL_UHRZEIT = '07:00';
 
+    /** Nach einem abgebrochenen Lauf bliebe der Nachversand sonst 24 Stunden gesperrt. */
+    private const NACHVERSAND_SPERRE_MINUTEN = 60;
+
     public function register(): void
     {
         $this->fuehreConfigZusammen();
 
         $this->app->singleton(Drosselung::class, CacheDrosselung::class);
         $this->app->singleton(Tagessammlung404::class, CacheTagessammlung404::class);
+        $this->app->singleton(Nachversandablage::class, CacheNachversandablage::class);
+        // Fertige Instanzen: Unter Octane teilen sich so alle Anfrage-Apps dieselbe Liste und denselben Schutz.
+        $this->app->instance(Aufschub::class, new NachAntwort);
+        $this->app->instance(Versandschutz::class, new Versandschutz);
         $this->app->singleton(AlertVersand::class, NotificationVersand::class);
         $this->app->singleton(FreigabeLinks::class, SignierteFreigabeLinks::class);
         $this->app->scoped(AnfrageHalter::class);
@@ -143,13 +157,18 @@ final class AlertsServiceProvider extends ServiceProvider
         ], 'alerts-migrations');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ResetCommand::class, Sammelmail404Command::class]);
+            $this->commands([ResetCommand::class, Sammelmail404Command::class, NachversandCommand::class]);
         }
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->command(Sammelmail404Command::NAME)
                 ->dailyAt($this->sammelmailUhrzeit())
                 ->withoutOverlapping();
+
+            $schedule->command(NachversandCommand::NAME)
+                ->everyFiveMinutes()
+                ->when(fn (): bool => $this->app->make(VersendeNachversand::class)->stehtAn())
+                ->withoutOverlapping(self::NACHVERSAND_SPERRE_MINUTEN);
         });
 
         $this->registriereRouten();

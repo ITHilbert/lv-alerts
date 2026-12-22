@@ -354,7 +354,7 @@ final class NachversandTest extends TestCase
         $this->assertNotSame([], $this->eigeneWarnungen(), 'Die gescheiterte Ablage soll im Log stehen.');
 
         $this->logs = [];
-        $this->nachversand();
+        $this->assertSame(1, $this->nachversand());
         $this->assertNotSame([], $this->eigeneWarnungen(), 'Der Befehl soll die Störung loggen.');
 
         $this->schedulerEintrag()->filtersPass($this->app); // darf nicht werfen, sonst fällt der ganze Scheduler-Lauf aus
@@ -409,7 +409,7 @@ final class NachversandTest extends TestCase
         $this->scheitern('a');
         config(['alerts.enabled' => false]);
 
-        $this->nachversand();
+        $this->assertSame(0, $this->nachversand());
         $this->assertCount(1, $this->kanal->versuche, 'Abgeschaltet darf nichts versucht werden.');
 
         config(['alerts.enabled' => true]);
