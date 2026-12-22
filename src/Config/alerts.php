@@ -187,8 +187,8 @@ return [
     | Oben stehen „Eigene tote Links“ (Referer der eigenen Domain, anderer Pfad),
     | darunter „Weitere 404“. Eine Häufungs-Meldung gibt es nicht mehr.
     | http_404_dringend: Pfad-Muster wie bei http_404_ignorieren; gehen Scanner-
-    | und Ignorierliste vor. Env: kommagetrennt, z.B. "impressum,datenschutz,agb".
-    | Leer = kein 404 ist dringend.
+    | und Ignorierliste vor. Das Impressum ist immer dringend; Einträge
+    | aus Env (kommagetrennt, z.B. "datenschutz,agb") und Projekt-Config kommen dazu.
     | http_404_ignorieren: Pfad-Muster wie bei Request::is() (ohne führenden /,
     | * als Platzhalter, Groß-/Kleinschreibung egal), z.B. ['entwickler/*', 'manifest.json'].
     | Env: kommagetrennt. Diese Pfade fehlen in der Sammelmail.
@@ -242,11 +242,17 @@ return [
             // Konfig-Sonden (#4448): Build-Manifeste, Laufzeit- und Firebase-Konfiguration, OpenID-Discovery; nur im Wurzelpfad
             '.vite/*', 'asset-manifest.json', 'env.js', 'env.json', 'runtime-config.js', 'runtime-config.json',
             'firebase-config.json', '.well-known/openid-configuration',
+            // Weitere Konfig-Sonden (#4467), nur im Wurzelpfad
+            'openapi.json', 'appsettings.json', 'env-config.js', 'storage/logs/*',
         ],
-        'http_404_dringend' => array_values(array_filter(
-            array_map(static fn (string $eintrag): string => trim(ltrim(trim($eintrag), '/')), explode(',', (string) env('ALERTS_404_DRINGEND', ''))),
+        // Impressum immer (#4467); Einträge aus der Umgebung und der Projekt-Config kommen dazu, ersetzen es nicht.
+        'http_404_dringend' => array_values(array_unique(array_filter(
+            array_map(
+                static fn (string $eintrag): string => trim(ltrim(trim($eintrag), '/')),
+                ['impressum', 'imprint', '*/impressum', '*/imprint', ...explode(',', (string) env('ALERTS_404_DRINGEND', ''))],
+            ),
             static fn (string $eintrag): bool => $eintrag !== '',
-        )),
+        ))),
         'http_404_sammelmail' => [
             'uhrzeit' => (string) env('ALERTS_404_SAMMELMAIL_UHRZEIT', '07:00'),
             'pfade' => 100,

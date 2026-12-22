@@ -53,6 +53,9 @@ final class ScannerRauschenTest extends TestCase
         '/runtime-config.js', '/runtime-config.json', '/firebase-config.json', '/.well-known/openid-configuration',
     ];
 
+    /** AK21 (#4467): Konfig-Sonden aus dem 404-Check vom 22.12.2026. */
+    private const WEITERE_KONFIG_SONDEN = ['/openapi.json', '/appsettings.json', '/env-config.js', '/storage/logs/laravel.log'];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -474,5 +477,14 @@ final class ScannerRauschenTest extends TestCase
         config(['alerts.erfassung.http_404_scanner' => []]);
 
         $this->pruefeSammelmail([], ['/runtime-config.json']);
+    }
+
+    // AK21
+    public function test_weitere_konfig_sonden_werden_nur_im_wurzelpfad_nicht_gemeldet(): void
+    {
+        $this->pruefeSammelmail(
+            self::WEITERE_KONFIG_SONDEN,
+            ['/api/openapi.json', '/assets/env-config.js', '/app/storage/logs/laravel.log', '/storage/bild.jpg'],
+        );
     }
 }
